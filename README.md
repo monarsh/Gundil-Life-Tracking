@@ -58,4 +58,11 @@ All APKs use one fixed key: `signing/repo-signing.jks` (public, for personal sid
 - Versions with `-` (e.g. `1.0.0-alpha.4`) are pre-releases. Production notes go in `releases.md`.
 
 ## Firebase live mode
-See `docs/firebase-setup.md`. Quick start: `scripts/firebase-setup.sh <project-id>`.
+See `docs/firebase-setup.md`. Backend commands, run on your computer:
+```
+scripts/firebase.sh install <project-id>   # first setup
+scripts/firebase.sh deploy                 # test + deploy rules and functions
+scripts/firebase.sh reset                  # delete all data
+scripts/firebase.sh uninstall              # remove backend
+```
+Add `--dry-run` to see the commands first.

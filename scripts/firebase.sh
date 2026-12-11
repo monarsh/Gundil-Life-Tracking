@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# Gundil Life Tracking - Firebase backend manager. Run on your own computer.
+#
+#   scripts/firebase.sh install <project-id> [location]   First setup: project, app, Firestore, rules, functions
+#   scripts/firebase.sh deploy  [--skip-tests]            Test, then deploy rules, indexes and functions
+#   scripts/firebase.sh reset                             Delete ALL Firestore data (accounts stay)
+#   scripts/firebase.sh uninstall                         Delete functions and data, block access, remove local config
+#   scripts/firebase.sh status                            Show project, functions and local config
+#
+# Options (any command): --project <id>  --dry-run (print commands, change nothing)  --yes (skip typed confirm)
+# Needs: Node.js 18+. Java 11+ only for rules tests in "deploy".
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+PACKAGE="com.gundil.lifetracking"
+FUNCTIONS=(onAlertCreated onMessageCreated)
+STATE=".gundil-firebase"          # local: saved region (gitignored)
+FB="${FB:-npx --yes firebase-tools@latest}"
+
+DRY=0; YES=0; SKIP_TESTS=0; PROJECT=""; ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dry-run) DRY=1 ;;
+    --yes|-y) YES=1 ;;
+    --skip-tests) SKIP_TESTS=1 ;;
+    --project) PROJECT="${2:?--project needs an id}"; shift ;;
+    -h|--help) ARGS=(help) ;;
+    *) ARGS+=("$1") ;;
+  esac
+  shift
+done
+CMD="${ARGS[0]:-help}"
+
+say()  { printf '\n==> %s\n' "$*"; }
+warn() { printf '!! %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+run()  { if [ "$DRY" = 1 ]; then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
+fb()   { run $FB "$@"; }
+
+project_id() {
+  if [ -n "$PROJECT" ]; then echo "$PROJECT"; return; fi
+  if [ -f .firebaserc ]; then
+    node -e 'try{console.log(JSON.parse(require("fs").readFileSync(".firebaserc","utf8")).projects.default||"")}catch(e){}'
+  fi
+}
+region() {
+  if [ -n "${FUNCTION_REGION:-}" ]; then echo "$FUNCTION_REGION"; return; fi
+  if [ -f "$STATE" ]; then sed -n 's/^region=//p' "$STATE"; return; fi
+  echo "asia-southeast1"
+}
+need_project() {
+  P="$(project_id)"
+  [ -n "$P" ] || die "No project. Run 'install <project-id>' first, or pass --project <id>."
+}
+confirm() { # $1 = what will happen
+  warn "$1"
+  [ "$YES" = 1 ] && return 0
+  [ "$DRY" = 1 ] && { echo "[dry-run] would ask to type '$P' to confirm"; return 0; }
+  read -r -p "Type the project ID ($P) to continue: " answer
+  [ "$answer" = "$P" ] || die "Not confirmed. Nothing changed."
+}
+
+cmd_install() {
+  P="${ARGS[1]:-$PROJECT}"; [ -n "$P" ] || die "Usage: $0 install <project-id> [location]"
+  LOCATION="${ARGS[2]:-asia-southeast1}"
+  say "Sign in to Firebase"; fb login
+
+  if [ "$DRY" = 0 ] && $FB projects:list --json | grep -q "\"projectId\": \"$P\""; then
+    say "Project $P exists"
+  else
+    say "Create project $P"; fb projects:create "$P" --display-name "Gundil Life Tracking"
+  fi
+  run sh -c "printf '{\n  \"projects\": {\n    \"default\": \"%s\"\n  }\n}\n' '$P' > .firebaserc"
+  run sh -c "printf 'region=%s\n' '$LOCATION' > $STATE"
+
+  say "Register Android app $PACKAGE"
+  APP_ID=""
+  if [ "$DRY" = 0 ]; then APP_ID="$(android_app_id)"; fi
+  if [ -z "$APP_ID" ]; then
+    fb apps:create ANDROID "Gundil Life Tracking" --package-name "$PACKAGE" --project "$P"
+    [ "$DRY" = 1 ] || APP_ID="$(android_app_id)"
+  fi
+
+  say "Download app/google-services.json"
+  fb apps:sdkconfig ANDROID "${APP_ID:-<app-id>}" --project "$P" -o app/google-services.json
+
+  say "Create Firestore database in $LOCATION (skipped if it exists)"
+  fb firestore:databases:create "(default)" --location "$LOCATION" --project "$P" || true
+
+  PROJECT="$P"; SKIP_TESTS=1
+  # On a deploy error, still show the manual steps (Blaze plan is the usual cause).
+  trap 'warn "Deploy failed. Fix the error, then run: $0 deploy"; install_notes' ERR
+  cmd_deploy
+  trap - ERR
+  install_notes
+}
+
+install_notes() {
+  cat <<MSG
+
+Install notes. Manual steps:
+1. Turn on Email/Password sign-in:
+   https://console.firebase.google.com/project/$P/authentication/providers
+2. Functions need the Blaze plan. If deploy failed, upgrade here and run '$0 deploy':
+   https://console.firebase.google.com/project/$P/usage/details
+3. Build the app: ./gradlew assembleDebug  (starts in Live mode)
+MSG
+}
+
+android_app_id() {
+  $FB apps:list ANDROID --project "$P" --json | node -e '
+    let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+      const a=(JSON.parse(s).result||[]).find(x=>x.packageName===process.argv[1]);console.log(a?a.appId:"")})' "$PACKAGE"
+}
+
+cmd_deploy() {
+  need_project
+  R="$(region)"
+  say "Install function dependencies"
+  run npm ci --prefix functions --no-audit --no-fund
+  if [ "$SKIP_TESTS" = 0 ]; then
+    say "Test functions"; run npm test --prefix functions
+    say "Test Firestore rules (emulator)"
+    run npm ci --prefix firebase/rules-test --no-audit --no-fund
+    fb emulators:exec --only firestore --project demo-gundil "npm --prefix firebase/rules-test test"
+    run rm -f firestore-debug.log
+  fi
+  say "Deploy rules, indexes and functions to $P (region $R)"
+  if [ "$DRY" = 1 ]; then
+    echo "[dry-run] FUNCTION_REGION=$R $FB deploy --only firestore,functions --project $P --force"
+  else
+    FUNCTION_REGION="$R" $FB deploy --only firestore,functions --project "$P" --force
+  fi
+  say "Deployed to $P"
+}
+
+wipe_data() {
+  say "Delete all Firestore documents in $P"
+  fb firestore:delete --all-collections --project "$P" --force
+}
+
+cmd_reset() {
+  need_project
+  confirm "RESET deletes ALL data in $P: circles, members, places, alerts, chat, drives, history, invites, push tokens. Accounts stay."
+  wipe_data
+  cat <<MSG
+
+Reset done. Users can sign in again; each must create or join a circle.
+To delete sign-in accounts too: https://console.firebase.google.com/project/$P/authentication/users
+MSG
+}
+
+cmd_uninstall() {
+  need_project
+  R="$(region)"
+  confirm "UNINSTALL deletes functions and ALL data in $P, blocks all app access and removes local Firebase config. The project itself stays."
+  say "Delete functions (${FUNCTIONS[*]}) in $R"
+  fb functions:delete "${FUNCTIONS[@]}" --region "$R" --project "$P" --force || warn "Some functions were not found."
+  wipe_data
+  say "Deploy deny-all rules"
+  TMP="$(mktemp "${TMPDIR:-/tmp}/gundil-firebase-XXXXXX.json")"
+  printf '{ "firestore": { "rules": "%s/firebase/firestore.deny.rules", "indexes": "%s/firebase/firestore.indexes.json" } }\n' "$ROOT" "$ROOT" > "$TMP"
+  fb deploy --only firestore:rules --config "$TMP" --project "$P" --force
+  rm -f "$TMP"
+  say "Remove local config"
+  run rm -f app/google-services.json .firebaserc "$STATE"
+  cat <<MSG
+
+Uninstall done. New app builds start in Demo mode.
+To delete the whole project (stops all billing):
+  https://console.firebase.google.com/project/$P/settings/general  > Delete project
+Remove GitHub secrets GOOGLE_SERVICES_JSON / FIREBASE_* if you added them.
+MSG
+}
+
+cmd_status() {
+  P="$(project_id)"
+  echo "Project:              ${P:-<none>}"
+  echo "Functions region:     $(region)"
+  echo "google-services.json: $([ -f app/google-services.json ] && echo present || echo missing '(app builds in Demo mode)')"
+  [ -n "$P" ] || return 0
+  say "Functions"; fb functions:list --project "$P" || true
+}
+
+case "$CMD" in
+  install) cmd_install ;;
+  deploy) cmd_deploy ;;
+  reset) cmd_reset ;;
+  uninstall) cmd_uninstall ;;
+  status) cmd_status ;;
+  help|*) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

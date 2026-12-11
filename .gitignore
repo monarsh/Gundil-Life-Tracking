@@ -22,3 +22,6 @@ app/google-services.json
 
 # Firebase emulator logs
 *-debug.log
+
+# Firebase script local state
+.gundil-firebase
