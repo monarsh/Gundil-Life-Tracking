@@ -20,3 +20,4 @@ None yet.
 - v1.0.0-alpha.12 — Backend script: when project creation fails after the Google Cloud project exists, add Firebase to that project; else show the console steps. Ignore `firebase-debug.log`.
 - v1.0.0-alpha.13 — Free plan fallback: the phone shows alert and chat notifications itself while location sharing runs, so notifications work without Cloud Functions (Spark plan). With push on the Blaze plan, each alert or message still shows only once.
 - v1.0.0-alpha.14 — Backend script: retry Firestore database creation while a new project's API starts; deploy rules and functions separately, so rules deploy on the free plan and a functions failure is only a warning. `app/google-services.json` can now be committed, so CI builds Live mode APKs without secrets.
+- v1.0.0-alpha.15 — First Live mode APK: built with the Firebase config of project `gundil-life-1`. Real accounts, circles and location sharing between phones. Demo mode is no longer in the APK.
