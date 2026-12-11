@@ -17,3 +17,5 @@ app/google-services.json
 
 # Private signing keys (the public repo key lives in signing/)
 .signing/
+# Public repo signing key (committed on purpose)
+!signing/repo-signing.jks

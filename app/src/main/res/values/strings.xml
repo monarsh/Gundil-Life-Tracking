@@ -4,4 +4,13 @@
     <string name="demo_mode_hint">Demo mode: any email + 6-char password</string>
     <string name="sharing_notification">Sharing your location with your circle</string>
     <string name="invite_message">Join my circle \"%1$s\" on Gundil Life Tracking. Invite code: %2$s</string>
+    <string name="car_sign_in">Open Gundil Life Tracking on your phone and sign in.</string>
+    <string name="car_no_members">No circle members are sharing a location.</string>
+    <string name="car_no_places">No places yet. Add them in the phone app.</string>
+    <string name="car_places">Places</string>
+    <string name="car_sos_confirm">Send an SOS alert with your location to your circle?</string>
+    <string name="car_sos_send">Send SOS</string>
+    <string name="car_cancel">Cancel</string>
+    <string name="car_sos_sent">SOS sent to your circle</string>
+    <string name="car_sos_failed">SOS failed. Use your phone.</string>
 </resources>

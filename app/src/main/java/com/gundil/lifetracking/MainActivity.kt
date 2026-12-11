@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
@@ -21,6 +22,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -33,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -107,12 +111,14 @@ private fun MainNav(vm: MainViewModel) {
         launchSingleTop = true
         restoreState = true
     }
+    // Tablets, foldables and landscape: navigation rail on the side. Phones: bottom bar.
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
     Scaffold(
         topBar = {
             if (current != Tab.MAP.route) TopAppBar(title = { Text(Tab.entries.firstOrNull { it.route == current }?.label.orEmpty()) })
         },
         bottomBar = {
-            NavigationBar {
+            if (!wide) NavigationBar {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(selected = current == t.route, onClick = { go(t.route) },
                         icon = { Icon(t.icon, t.label) }, label = { Text(t.label) })
@@ -120,12 +126,20 @@ private fun MainNav(vm: MainViewModel) {
             }
         },
     ) { pad ->
-        NavHost(nav, Tab.MAP.route, Modifier.padding(pad)) {
-            composable(Tab.MAP.route) { MapScreen(vm, mapController) }
+        Row(Modifier.padding(pad)) {
+        if (wide) NavigationRail {
+            Tab.entries.forEach { t ->
+                NavigationRailItem(selected = current == t.route, onClick = { go(t.route) },
+                    icon = { Icon(t.icon, t.label) }, label = { Text(t.label) })
+            }
+        }
+        NavHost(nav, Tab.MAP.route, Modifier.weight(1f)) {
+            composable(Tab.MAP.route) { MapScreen(vm, mapController, wide) }
             composable(Tab.PLACES.route) { PlacesScreen(vm, mapController) }
             composable(Tab.ALERTS.route) { AlertsScreen(vm, mapController) { go(Tab.MAP.route) } }
             composable(Tab.CIRCLE.route) { CircleScreen(vm) }
             composable(Tab.SETTINGS.route) { SettingsScreen(vm) }
+        }
         }
     }
 }

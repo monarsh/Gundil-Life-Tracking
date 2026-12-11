@@ -12,6 +12,18 @@ Family location-sharing app for Android. Kotlin + Jetpack Compose.
 - Low-battery alerts. Location history trail (last 24 h).
 - Pause sharing. Restart sharing after reboot.
 
+## Devices
+- **Phone**: full app. Bottom navigation, member list under the map.
+- **Tablet / foldable / landscape** (width 600 dp+): side navigation rail, member panel beside the map. Wi-Fi-only tablets work (GPS and phone radio optional).
+- **Car (Android Auto)**: member map and list with distance and battery, tap to navigate, Places list, SOS button. Android Automotive OS (built-in car system without phone) is not supported.
+
+### Turn on Android Auto for this app
+Android Auto hides apps not installed from Google Play. Do this once on the phone:
+1. Open Android Auto settings (Settings > Connected devices > Android Auto).
+2. Tap **Version** 10 times to turn on developer mode. Confirm.
+3. Menu (three dots) > **Developer settings** > turn on **Unknown sources**.
+4. Connect to the car. Gundil Life Tracking appears in the app launcher.
+
 ## Modes
 - **Demo mode** (default): no backend. Simulated family circle. Sign in with any email and a 6+ character password. Join code `GUNDIL`.
 - **Live mode**: real accounts and sharing through Firebase.

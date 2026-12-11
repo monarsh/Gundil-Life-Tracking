@@ -62,7 +62,7 @@ import com.gundil.lifetracking.ui.components.statusLine
 import com.gundil.lifetracking.ui.theme.SosRed
 
 @Composable
-fun MapScreen(vm: MainViewModel, mapController: MapController) {
+fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = false) {
     val members by vm.members.collectAsState()
     val places by vm.places.collectAsState()
     val history by vm.history.collectAsState()
@@ -107,16 +107,8 @@ fun MapScreen(vm: MainViewModel, mapController: MapController) {
             }
         }
 
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            ExtendedFloatingActionButton(
-                onClick = { sosDialog = true },
-                containerColor = SosRed, contentColor = Color.White,
-                modifier = Modifier.align(Alignment.End).padding(12.dp),
-            ) { Text("SOS", fontWeight = FontWeight.Black) }
-            Surface(
-                Modifier.fillMaxWidth().heightIn(max = 280.dp),
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), shadowElevation = 8.dp,
-            ) {
+        val memberList: @Composable (Modifier) -> Unit = { mod ->
+            Surface(mod, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
                 LazyColumn(Modifier.padding(vertical = 8.dp)) {
                     item {
                         Text("${members.size} member(s)", Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -126,6 +118,24 @@ fun MapScreen(vm: MainViewModel, mapController: MapController) {
                         MemberRow(m, isMe = m.uid == me?.uid, selected = m.uid == focused) { focus(m) }
                     }
                 }
+            }
+        }
+        val sosButton: @Composable (Modifier) -> Unit = { mod ->
+            ExtendedFloatingActionButton(
+                onClick = { sosDialog = true },
+                containerColor = SosRed, contentColor = Color.White, modifier = mod,
+            ) { Text("SOS", fontWeight = FontWeight.Black) }
+        }
+
+        if (wide) {
+            // Tablet / landscape: member panel floats on the left, SOS bottom-right.
+            memberList(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 64.dp, bottom = 12.dp)
+                .width(340.dp).heightIn(max = 520.dp))
+            sosButton(Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        } else {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                sosButton(Modifier.align(Alignment.End).padding(12.dp))
+                memberList(Modifier.fillMaxWidth().heightIn(max = 280.dp))
             }
         }
     }
@@ -143,7 +153,8 @@ fun MapScreen(vm: MainViewModel, mapController: MapController) {
             Row {
                 TextButton(onClick = {
                     vm.sendSos(); sosDialog = false
-                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergency")))
+                    // Tablets without a phone radio have no dialer: SOS alert still goes out.
+                    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergency"))) }
                 }) { Text("SOS + call") }
                 TextButton(onClick = { sosDialog = false }) { Text("Cancel") }
             }

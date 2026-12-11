@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.5` (versionCode 5). Tag `v1.0.0-alpha.5` (made by CI). Pre-release.
+- `1.0.0-alpha.6` (versionCode 6). Tag `v1.0.0-alpha.6` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.5` (repo key config, but key file was not committed: random key).
 - Earlier: `v1.0.0-alpha.4` (signing support, random key in CI).
 - Earlier: `v1.0.0-alpha.3` (push notifications).
 - Earlier: `v1.0.0-alpha.2` (rename + Firebase setup).
@@ -20,8 +21,15 @@
 - The repo is public, so anyone can copy the key. User accepted this risk for personal sideload use.
 - Gradle uses the repo key by default. Env vars `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD` override it.
 - CI step "Show signing certificate" prints the SHA-256. Expected: `69:EE:D2:F1:3F:62:A9:0A:CE:75:A9:9E:DC:A3:F1:0D:D9:75:D3:8C:DF:B1:70:F4:29:B0:C3:09:7B:A4:06:76`.
-- First fixed-key APK: `v1.0.0-alpha.5`. Older APKs (alpha.1–4) need one uninstall.
+- First fixed-key APK: `v1.0.0-alpha.6`. Older APKs (alpha.1–5) need one uninstall.
+- `.gitignore` has `*.jks` plus exception `!signing/repo-signing.jks`. Keep the exception.
 - Do not change the key. A new key needs one uninstall on each phone. `scripts/make-signing-key.sh` makes a private key if ever needed.
+
+## Devices (user requirement: phone, tablet, car)
+- Phone: bottom NavigationBar.
+- Tablet / landscape (`screenWidthDp >= 600`): NavigationRail; MapScreen `wide` puts member panel left. `uses-feature` GPS, telephony, touchscreen are optional. SOS dial is wrapped in runCatching (no dialer on Wi-Fi tablets).
+- Car: Android Auto via `androidx.car.app` 1.4.0, category POI. Code in `car/`: `GundilCarAppService` (allows all hosts: personal sideload), `MembersCarScreen` (PlaceListMapTemplate, members by distance, tap = navigate intent, refresh max every 10 s), `PlacesCarScreen`, `SosCarScreen`. User must enable Android Auto developer "Unknown sources".
+- Not supported: Android Automotive OS (needs separate automotive build). Not tested on real car/DHU or tablet; no emulator in cloud session.
 
 ## Release rules (from user)
 - Use semantic versioning.
