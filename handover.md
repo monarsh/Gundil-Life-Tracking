@@ -1,15 +1,26 @@
 # Handover
 
 ## Project
+- Personal use only. No Google Play publish. Install by APK from GitHub releases (sideload).
 - App: Gundil Life Tracking. Android family location sharing.
 - Package: `com.gundil.lifetracking`. minSdk 26, targetSdk 35.
 - Stack: Kotlin 2.1.21, Compose (BOM 2024.12.01), AGP 8.7.3, Gradle 8.14.3, osmdroid, Play Services Location, Firebase Auth + Firestore.
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.3` (versionCode 3). Tag `v1.0.0-alpha.3` (made by CI). Pre-release.
+- `1.0.0-alpha.4` (versionCode 4). Tag `v1.0.0-alpha.4` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.3` (push notifications).
 - Earlier: `v1.0.0-alpha.2` (rename + Firebase setup).
 - Earlier: `v1.0.0-alpha.1` (old name Gundil Life360, package `com.gundil.life360`).
+
+## Signing
+- One fixed key signs every APK, so updates install over older versions.
+- Gradle reads env vars `SIGNING_STORE_FILE`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Without them, it uses the random debug key.
+- CI reads secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS` (`gundil`), `SIGNING_KEY_PASSWORD`. Missing secrets give a CI warning and a random-key APK.
+- CI log step "Show signing certificate" prints the SHA-256. Expected: `85:54:19:A0:31:CF:B1:3C:F7:A7:B5:92:EA:4C:BC:8B:93:25:77:10:2A:37:56:53:AD:C4:51:F4:6E:A2:C1:14`.
+- The key was made in the cloud session and given to the user. The session cannot set GitHub secrets; the user adds them.
+- `scripts/make-signing-key.sh` makes a new key. A new key needs one uninstall on each phone.
+- `.signing/` is in `.gitignore`. Never commit a key.
 
 ## Release rules (from user)
 - Use semantic versioning.
@@ -56,6 +67,6 @@
 ## Known limits / next steps
 - Push needs Blaze plan and a deployed function. Not tested end-to-end: no Firebase project exists yet.
 - Live mode: LocationService no longer shows alerts from the Firestore listener (FCM does it). Demo mode still notifies locally.
-- Release APK is not signed with a release key. CI ships the debug APK. Add keystore secrets for signed release builds.
+- CI ships the debug build type, signed with the fixed key. Release build type (minify on) is not tested.
 - History read rule allows any signed-in user. Tighten to circle members.
 - No automated tests yet.

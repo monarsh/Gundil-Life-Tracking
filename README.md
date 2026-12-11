@@ -29,9 +29,17 @@ Family location-sharing app for Android. Kotlin + Jetpack Compose.
 ```
 Output: `app/build/outputs/apk/debug/app-debug.apk`. Needs JDK 17+ and Android SDK 35.
 
+## Install (personal use)
+1. On the phone, open the latest release on GitHub and download the APK.
+2. Allow installs from your browser when Android asks.
+3. Open the APK and install. New versions install over the old one.
+
+## Signing
+All APKs use one fixed key from GitHub secrets. See `handover.md` > Signing. Make a new key with `scripts/make-signing-key.sh`.
+
 ## Releases
-- Pre-releases use tags like `v1.0.0-alpha.1`. CI builds the APK and attaches it to a GitHub pre-release.
-- Production releases use tags like `v1.0.0`. Notes go in `releases.md`.
+- CI reads `versionName` on each push to `main`. It makes tag `v<versionName>` and a GitHub release with the APK.
+- Versions with `-` (e.g. `1.0.0-alpha.4`) are pre-releases. Production notes go in `releases.md`.
 
 ## Firebase live mode
 See `docs/firebase-setup.md`. Quick start: `scripts/firebase-setup.sh <project-id>`.

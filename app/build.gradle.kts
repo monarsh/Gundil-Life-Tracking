@@ -10,6 +10,11 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// Fixed signing key so every APK installs over the previous one.
+// CI sets these from GitHub secrets. Locally, set them as environment variables.
+// Without them, Gradle falls back to the machine's random debug key.
+val signingStoreFile = System.getenv("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+
 android {
     namespace = "com.gundil.lifetracking"
     compileSdk = 35
@@ -18,12 +23,27 @@ android {
         applicationId = "com.gundil.lifetracking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0.0-alpha.3"
+        versionCode = 4
+        versionName = "1.0.0-alpha.4"
+    }
+
+    signingConfigs {
+        if (signingStoreFile != null) {
+            create("fixed") {
+                storeFile = signingStoreFile
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        if (signingStoreFile != null) {
+            getByName("debug") { signingConfig = signingConfigs.getByName("fixed") }
+        }
         release {
+            if (signingStoreFile != null) signingConfig = signingConfigs.getByName("fixed")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
