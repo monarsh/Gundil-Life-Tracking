@@ -29,25 +29,6 @@ jobs:
         if: env.GOOGLE_SERVICES_JSON != ''
         run: echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
 
-      - name: Load fixed signing key
-        env:
-          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::warning::SIGNING_KEYSTORE_BASE64 not set. APK uses a random key and will not update over older installs."
-            exit 0
-          fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing.jks"
-          {
-            echo "SIGNING_STORE_FILE=$RUNNER_TEMP/signing.jks"
-            echo "SIGNING_STORE_PASSWORD=$STORE_PASSWORD"
-            echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
-            echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
 

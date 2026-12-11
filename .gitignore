@@ -15,5 +15,5 @@
 app/google-services.json
 .firebaserc
 
-# Fixed signing key: never commit
+# Private signing keys (the public repo key lives in signing/)
 .signing/

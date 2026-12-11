@@ -11,9 +11,10 @@ if (file("google-services.json").exists()) {
 }
 
 // Fixed signing key so every APK installs over the previous one.
-// CI sets these from GitHub secrets. Locally, set them as environment variables.
-// Without them, Gradle falls back to the machine's random debug key.
-val signingStoreFile = System.getenv("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+// Default: the public repo key in signing/repo-signing.jks (personal use, sideload only).
+// Optional override: SIGNING_STORE_FILE, SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD.
+val envStoreFile = System.getenv("SIGNING_STORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+val signingStoreFile = envStoreFile ?: rootProject.file("signing/repo-signing.jks").takeIf { it.exists() }
 
 android {
     namespace = "com.gundil.lifetracking"
@@ -23,17 +24,17 @@ android {
         applicationId = "com.gundil.lifetracking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.0-alpha.4"
+        versionCode = 5
+        versionName = "1.0.0-alpha.5"
     }
 
     signingConfigs {
         if (signingStoreFile != null) {
             create("fixed") {
                 storeFile = signingStoreFile
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+                storePassword = if (envStoreFile != null) System.getenv("SIGNING_STORE_PASSWORD") else "gundil-public"
+                keyAlias = if (envStoreFile != null) System.getenv("SIGNING_KEY_ALIAS") else "gundil"
+                keyPassword = if (envStoreFile != null) System.getenv("SIGNING_KEY_PASSWORD") else "gundil-public"
             }
         }
     }

@@ -35,7 +35,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`. Needs JDK 17+ and Android S
 3. Open the APK and install. New versions install over the old one.
 
 ## Signing
-All APKs use one fixed key from GitHub secrets. See `handover.md` > Signing. Make a new key with `scripts/make-signing-key.sh`.
+All APKs use one fixed key: `signing/repo-signing.jks` (public, for personal sideload use). See `handover.md` > Signing.
 
 ## Releases
 - CI reads `versionName` on each push to `main`. It makes tag `v<versionName>` and a GitHub release with the APK.
