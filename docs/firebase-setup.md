@@ -3,7 +3,15 @@
 Without `app/google-services.json` the app runs in Demo mode. With it, the app uses real accounts and live sharing.
 
 ## Option A: script (recommended)
-Run on your own computer (macOS, Linux, or Windows with WSL / Git Bash). Needs Node.js 18+.
+Run on your own computer (macOS, Linux, or Windows with WSL / Git Bash).
+
+Needs Node.js 20+ with npm. Java 11+ only for the rules tests in `deploy`.
+- Debian 13 / Ubuntu: `sudo apt update && sudo apt install -y nodejs npm openjdk-21-jre-headless`
+- macOS: `brew install node openjdk@21`
+
+The script stops with this help if a tool is missing.
+
+No browser (SSH or server without desktop): sign-in shows a link. Open it on any device, sign in, and paste the code back.
 
 | Command | What it does |
 |---|---|
@@ -20,7 +28,7 @@ Options for every command:
 
 `reset` and `uninstall` ask you to type the project ID. Wrong input changes nothing.
 
-- `project-id`: globally unique, lowercase, e.g. `gundil-life-tracking-abc`.
+- `project-id`: globally unique. 6-30 characters. Starts with a lowercase letter. Then lowercase letters, digits or `-`. Does not end with `-`. Example: `gundil-life-1010`. The script rejects other IDs.
 - `location`: Firestore and functions region. Default `asia-southeast1` (Singapore). Saved in `.gundil-firebase`.
 
 After `install`, turn on Email/Password sign-in in the console. The script prints the link.

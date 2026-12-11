@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.10` (versionCode 10). Tag `v1.0.0-alpha.10` (made by CI). Pre-release.
+- `1.0.0-alpha.11` (versionCode 11). Tag `v1.0.0-alpha.11` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.10` (backend script).
 - Earlier: `v1.0.0-alpha.9` (chat, check-in, driving report, dark map).
 - Earlier: `v1.0.0-alpha.8` (app tests in CI).
 - Earlier: `v1.0.0-alpha.7` (tighter Firestore rules).
@@ -68,7 +69,8 @@
 - `firebase/firestore.rules`: security rules. Circles readable by members only. Join needs `invites/{code}` (get by code, no list); client writes `joinCode` with the `memberIds` update. History at `circles/{cid}/members/{uid}/history` (members only).
 - `firebase/rules-test/`: 14 rules tests on the Firestore emulator: `npx firebase-tools emulators:exec --only firestore --project demo-gundil "npm --prefix firebase/rules-test test"`. CI runs them in `firebase-deploy.yml`.
 - `firebase.json` points Firebase CLI to rules, indexes and functions.
-- `scripts/firebase.sh`: Firebase backend manager, run on user's computer. Commands `install`, `deploy`, `reset`, `uninstall`, `status`. Options `--project`, `--dry-run`, `--yes`. `reset`/`uninstall` need the typed project ID. Region saved in `.gundil-firebase` (gitignored). `uninstall` deploys `firebase/firestore.deny.rules`. Env `FB` overrides the Firebase CLI command (used for tests with a fake CLI).
+- `scripts/firebase.sh`: Firebase backend manager, run on user's computer. Commands `install`, `deploy`, `reset`, `uninstall`, `status`. Options `--project`, `--dry-run`, `--yes`. `reset`/`uninstall` need the typed project ID. Region saved in `.gundil-firebase` (gitignored). `uninstall` deploys `firebase/firestore.deny.rules`. Env `FB` overrides the Firebase CLI command (used for tests with a fake CLI). Checks: project ID format, node/npm/npx (Node 20+), java for rules tests. Uses `login --no-localhost` over SSH or without a desktop.
+- User machine: Debian 13 (trixie), over SSH likely. First run failed: no Node.js and project ID `1010` (invalid). Fixed in alpha.11.
 - `scripts/firebase-setup.sh`: old name, forwards to `firebase.sh install`.
 - `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
 - `.github/workflows/firebase-deploy.yml`: tests functions; deploys rules + functions when `firebase/**`, `functions/**` or `firebase.json` change. Needs secrets `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`. Deploy skips if missing. Optional repo variable `FUNCTION_REGION`.

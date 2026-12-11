@@ -8,7 +8,8 @@
 #   scripts/firebase.sh status                            Show project, functions and local config
 #
 # Options (any command): --project <id>  --dry-run (print commands, change nothing)  --yes (skip typed confirm)
-# Needs: Node.js 18+. Java 11+ only for rules tests in "deploy".
+# Needs: Node.js 20+ with npm. Java 11+ only for rules tests in "deploy".
+# Debian/Ubuntu: sudo apt install nodejs npm   (and openjdk-21-jre-headless for rules tests)
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -38,6 +39,40 @@ die()  { warn "$*"; exit 1; }
 run()  { if [ "$DRY" = 1 ]; then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
 fb()   { run $FB "$@"; }
 
+# Firebase/Google Cloud project ID rule: 6-30 chars, lowercase letter first,
+# then lowercase letters, digits or hyphens, no hyphen at the end.
+valid_project_id() { [[ "$1" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]]; }
+
+# Stops early with install help when a needed tool is missing or too old.
+preflight() { # $1 = "java" to also need Java
+  local missing=()
+  command -v node >/dev/null || missing+=("node")
+  command -v npm  >/dev/null || missing+=("npm")
+  command -v npx  >/dev/null || missing+=("npx")
+  if [ "${1:-}" = java ]; then command -v java >/dev/null || missing+=("java"); fi
+  if [ ${#missing[@]} -gt 0 ]; then
+    warn "Missing: ${missing[*]}"
+    warn "Debian/Ubuntu: sudo apt update && sudo apt install -y nodejs npm openjdk-21-jre-headless"
+    warn "macOS: brew install node openjdk@21    Windows: use WSL, then the Debian command"
+    warn "Or skip rules tests (no Java needed): $0 deploy --skip-tests"
+    exit 1
+  fi
+  local major; major="$(node -p 'process.versions.node.split(".")[0]')"
+  if [ "$major" -lt 20 ]; then
+    die "Node.js $major is too old. Need 20+. See https://nodejs.org or use nvm."
+  fi
+}
+
+# No browser here (SSH or no desktop): sign in with a code you paste.
+login() {
+  if [ -n "${SSH_CONNECTION:-}" ] || { [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(uname)" = Linux ]; }; then
+    echo "No browser on this machine: open the link below on any device, sign in, paste the code back here."
+    fb login --no-localhost
+  else
+    fb login
+  fi
+}
+
 project_id() {
   if [ -n "$PROJECT" ]; then echo "$PROJECT"; return; fi
   if [ -f .firebaserc ]; then
@@ -63,8 +98,10 @@ confirm() { # $1 = what will happen
 
 cmd_install() {
   P="${ARGS[1]:-$PROJECT}"; [ -n "$P" ] || die "Usage: $0 install <project-id> [location]"
+  valid_project_id "$P" || die "Invalid project ID '$P'. Use 6-30 chars: lowercase letter first, then a-z, 0-9 or '-', e.g. gundil-life-${P}."
   LOCATION="${ARGS[2]:-asia-southeast1}"
-  say "Sign in to Firebase"; fb login
+  [ "$DRY" = 1 ] || preflight
+  say "Sign in to Firebase"; login
 
   if [ "$DRY" = 0 ] && $FB projects:list --json | grep -q "\"projectId\": \"$P\""; then
     say "Project $P exists"
@@ -116,6 +153,7 @@ android_app_id() {
 
 cmd_deploy() {
   need_project
+  if [ "$DRY" = 0 ]; then if [ "$SKIP_TESTS" = 0 ]; then preflight java; else preflight; fi; fi
   R="$(region)"
   say "Install function dependencies"
   run npm ci --prefix functions --no-audit --no-fund
@@ -132,7 +170,7 @@ cmd_deploy() {
   else
     FUNCTION_REGION="$R" $FB deploy --only firestore,functions --project "$P" --force
   fi
-  say "Deployed to $P"
+  if [ "$DRY" = 1 ]; then say "Dry run done. Nothing changed."; else say "Deployed to $P"; fi
 }
 
 wipe_data() {
@@ -142,6 +180,7 @@ wipe_data() {
 
 cmd_reset() {
   need_project
+  [ "$DRY" = 1 ] || preflight
   confirm "RESET deletes ALL data in $P: circles, members, places, alerts, chat, drives, history, invites, push tokens. Accounts stay."
   wipe_data
   cat <<MSG
@@ -153,6 +192,7 @@ MSG
 
 cmd_uninstall() {
   need_project
+  [ "$DRY" = 1 ] || preflight
   R="$(region)"
   confirm "UNINSTALL deletes functions and ALL data in $P, blocks all app access and removes local Firebase config. The project itself stays."
   say "Delete functions (${FUNCTIONS[*]}) in $R"
@@ -189,5 +229,5 @@ case "$CMD" in
   reset) cmd_reset ;;
   uninstall) cmd_uninstall ;;
   status) cmd_status ;;
-  help|*) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|*) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
