@@ -11,15 +11,15 @@ if (file("google-services.json").exists()) {
 }
 
 android {
-    namespace = "com.gundil.life360"
+    namespace = "com.gundil.lifetracking"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.gundil.life360"
+        applicationId = "com.gundil.lifetracking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-alpha.1"
+        versionCode = 2
+        versionName = "1.0.0-alpha.2"
     }
 
     buildTypes {

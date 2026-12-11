@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Gundil Life360</string>
+    <string name="app_name">Gundil Life Tracking</string>
     <string name="tagline">Keep your family close, wherever they are.</string>
     <string name="demo_mode_hint">Demo mode: any email + 6-char password</string>
     <string name="sharing_notification">Sharing your location with your circle</string>
-    <string name="invite_message">Join my circle \"%1$s\" on Gundil Life360. Invite code: %2$s</string>
+    <string name="invite_message">Join my circle \"%1$s\" on Gundil Life Tracking. Invite code: %2$s</string>
 </resources>

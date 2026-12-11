@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "GundilLife360"
+rootProject.name = "GundilLifeTracking"
 include(":app")

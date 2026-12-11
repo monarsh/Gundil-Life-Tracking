@@ -1,2 +1,2 @@
--keep class com.gundil.life360.data.** { *; }
+-keep class com.gundil.lifetracking.data.** { *; }
 -dontwarn org.osmdroid.**

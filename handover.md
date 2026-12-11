@@ -1,13 +1,14 @@
 # Handover
 
 ## Project
-- App: Gundil Life360. Android family location sharing.
-- Package: `com.gundil.life360`. minSdk 26, targetSdk 35.
+- App: Gundil Life Tracking. Android family location sharing.
+- Package: `com.gundil.lifetracking`. minSdk 26, targetSdk 35.
 - Stack: Kotlin 2.1.21, Compose (BOM 2024.12.01), AGP 8.7.3, Gradle 8.14.3, osmdroid, Play Services Location, Firebase Auth + Firestore.
-- Repo: `monarsh/gundil-life360` (public). Branch: `main`.
+- Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.1` (versionCode 1). Tag `v1.0.0-alpha.1`. Pre-release.
+- `1.0.0-alpha.2` (versionCode 2). Tag `v1.0.0-alpha.2` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.1` (old name Gundil Life360, package `com.gundil.life360`).
 
 ## Release rules (from user)
 - Use semantic versioning.
@@ -33,15 +34,22 @@
 - `location/GeofenceSync.kt`, `GeofenceReceiver.kt`: place arrive/leave alerts.
 - `location/BootReceiver.kt`: restarts sharing after reboot.
 - `ui/MainViewModel.kt`: app state. `ui/screens/*`: Auth, Map, Places, Alerts, Circle, Settings.
-- `firebase/firestore.rules`: security rules to deploy.
+- `firebase/firestore.rules`: security rules. `firebase.json` points Firebase CLI to them.
+- `scripts/firebase-setup.sh`: one-time Firebase project setup (run on user's computer).
+- `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
+- `.github/workflows/firebase-rules.yml`: deploys rules when `firebase/**` changes. Needs secrets `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`. Skips if missing.
 
 ## Build locally
 - Needs Android SDK 35 and `local.properties` with `sdk.dir`.
 - `./gradlew assembleDebug`. If Maven Central returns 429, add `--max-workers=1` and retry.
+
+## Firebase status
+- Setup files are ready. User has not created the Firebase project yet.
+- No Google account is signed in to the cloud session. The user must run `scripts/firebase-setup.sh` or use the console.
+- App shows friendly errors for: Email/Password off, rules not deployed, no Firestore database.
 
 ## Known limits / next steps
 - Alerts reach other phones only while their LocationService runs. Add FCM + Cloud Function for true push.
 - Release APK is not signed with a release key. CI ships the debug APK. Add keystore secrets for signed release builds.
 - History read rule allows any signed-in user. Tighten to circle members.
 - No automated tests yet.
-- "Life360" is a third-party trademark. Rename before Play Store publish.
