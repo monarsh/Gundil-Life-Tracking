@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.location.Location
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -17,6 +18,7 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.gundil.lifetracking.R
 import com.gundil.lifetracking.data.Alert
 import com.gundil.lifetracking.data.ChatMessage
@@ -41,21 +43,32 @@ class LocationService : LifecycleService() {
     private val startedAt = System.currentTimeMillis()
     private var lowBatteryReported = false
     private val driveTracker = DriveTracker()
+    private val gate = PublishGate()
+    private var lastFix: Location? = null
+    private var knownCircleIds: Set<String>? = null
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
-            val loc = result.lastLocation ?: return
-            val (battery, charging) = Battery.read(this@LocationService)
-            lifecycleScope.launch {
-                runCatching {
-                    repo.publishLocation(MyLocation(loc.latitude, loc.longitude, loc.accuracy, loc.speed, battery, charging))
-                    driveTracker.onFix(loc.latitude, loc.longitude, loc.speed, loc.time)?.let { repo.recordDrive(it) }
-                    if (battery in 0..15 && !charging && !lowBatteryReported) {
-                        lowBatteryReported = true
-                        repo.postAlert(AlertType.LOW_BATTERY, "${repo.currentUser.value?.name}'s battery is at $battery%")
-                    } else if (battery > 20 || charging) lowBatteryReported = false
-                }
-            }
+            result.lastLocation?.let { onFix(it, force = false) }
+        }
+    }
+
+    private fun onFix(loc: Location, force: Boolean) {
+        lastFix = loc
+        LocationStatus.update { it.copy(lastFixAt = System.currentTimeMillis(), lastAccuracyM = loc.accuracy) }
+        val now = System.currentTimeMillis()
+        lifecycleScope.launch {
+            runCatching {
+                driveTracker.onFix(loc.latitude, loc.longitude, loc.speed, loc.time)?.let { repo.recordDrive(it) }
+                if (!gate.shouldPublish(loc.latitude, loc.longitude, now, force)) return@runCatching
+                val (battery, charging) = Battery.read(this@LocationService)
+                repo.publishLocation(MyLocation(loc.latitude, loc.longitude, loc.accuracy, loc.speed, battery, charging))
+                LocationStatus.update { it.copy(lastSentAt = System.currentTimeMillis(), lastError = null) }
+                if (battery in 0..15 && !charging && !lowBatteryReported) {
+                    lowBatteryReported = true
+                    repo.postAlert(AlertType.LOW_BATTERY, "${repo.currentUser.value?.name}'s battery is at $battery%")
+                } else if (battery > 20 || charging) lowBatteryReported = false
+            }.onFailure { e -> LocationStatus.update { it.copy(lastError = e.message ?: e.toString()) } }
         }
     }
 
@@ -69,21 +82,31 @@ class LocationService : LifecycleService() {
             .setContentIntent(Notifications.openAppIntent(this))
             .build()
         ServiceCompat.startForeground(this, 1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        LocationStatus.update { it.copy(running = true) }
         requestUpdates()
         watchCircles()
     }
 
     @SuppressLint("MissingPermission")
     private fun requestUpdates() {
-        if (!hasLocationPermission(this)) { stopSelf(); return }
+        if (!hasLocationPermission(this)) {
+            LocationStatus.update { it.copy(lastError = "Location permission not granted") }
+            stopSelf(); return
+        }
+        // No minimum distance: a phone that stays at home must still report (PublishGate sends
+        // at least every 2 min). Balanced power uses Wi-Fi and cell towers, so it works indoors.
         val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 30_000L)
-            .setMinUpdateIntervalMillis(10_000L)
-            .setMinUpdateDistanceMeters(15f)
+            .setMinUpdateIntervalMillis(15_000L)
+            .setWaitForAccurateLocation(false)
             .build()
         fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        // Fix right away, do not wait for the first interval.
+        fused.lastLocation.addOnSuccessListener { it?.let { l -> onFix(l, force = true) } }
+        fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
+            .addOnSuccessListener { it?.let { l -> onFix(l, force = true) } }
+            .addOnFailureListener { e -> LocationStatus.update { s -> s.copy(lastError = "No fix: ${e.message}") } }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private class CircleFeed(val circle: Circle, val places: List<Place>, val alerts: List<Alert>, val messages: List<ChatMessage>)
 
     /**
@@ -100,6 +123,10 @@ class LocationService : LifecycleService() {
                 }) { it.toList() }
             }.collect { feeds ->
                 GeofenceSync.sync(this@LocationService, feeds.flatMap { it.places })
+                // Joined or created a circle: send the last fix now so members see us at once.
+                val ids = feeds.map { it.circle.id }.toSet()
+                if (knownCircleIds != null && ids != knownCircleIds) lastFix?.let { onFix(it, force = true) }
+                knownCircleIds = ids
                 val me = repo.currentUser.value?.uid
                 feeds.forEach { f ->
                     f.alerts.filter { it.createdAt >= startedAt && it.fromUid != me }.forEach { a ->
@@ -116,12 +143,32 @@ class LocationService : LifecycleService() {
         }
     }
 
+    @SuppressLint("MissingPermission")
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_REFRESH && hasLocationPermission(this)) {
+            fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
+                .addOnSuccessListener { it?.let { l -> onFix(l, force = true) } }
+                .addOnFailureListener { e -> LocationStatus.update { s -> s.copy(lastError = "No fix: ${e.message}") } }
+        }
+        return START_STICKY
+    }
+
     override fun onDestroy() {
+        LocationStatus.update { it.copy(running = false) }
         fused.removeLocationUpdates(callback)
         super.onDestroy()
     }
 
     companion object {
+        private const val ACTION_REFRESH = "com.gundil.lifetracking.REFRESH_LOCATION"
+
+        /** Gets a fresh fix and sends it now (starts the service if needed). */
+        fun refresh(context: Context) {
+            if (hasLocationPermission(context)) ContextCompat.startForegroundService(
+                context, Intent(context, LocationService::class.java).setAction(ACTION_REFRESH))
+        }
+
         fun hasLocationPermission(context: Context) =
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED

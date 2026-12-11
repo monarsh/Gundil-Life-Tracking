@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.15` (versionCode 15). Tag `v1.0.0-alpha.15` (made by CI). Pre-release. First Live mode APK.
+- `1.0.0-alpha.16` (versionCode 16). Tag `v1.0.0-alpha.16` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.15` (first Live mode APK).
 - Earlier: `v1.0.0-alpha.14` (script retry, separate deploys).
 - Earlier: `v1.0.0-alpha.13` (on-device notification fallback).
 - Earlier: `v1.0.0-alpha.12` (script: add Firebase to existing GCP project).
@@ -77,7 +78,11 @@
 - User machine: Debian 13 (trixie), over SSH likely. First run failed: no Node.js and project ID `1010` (invalid). Fixed in alpha.11.
 - Second run: login OK; `projects:create gundil-life-1` made the Google Cloud project but failed to add Firebase. alpha.12: on create failure the script runs `projects:addfirebase`, else prints console steps (accept Firebase terms, "Add Firebase to Google Cloud project").
 - Third run: Firebase added to `gundil-life-1`; Android app registered (App ID `1:125406796437:android:a6ff890339c011ea9e999c`); `app/google-services.json` downloaded on the user's Debian machine. Database create failed: Firestore API just enabled (403, propagation). alpha.14: retry database create; deploy rules and functions separately (functions failure on Spark is a warning); `app/google-services.json` no longer gitignored. User committed it (`efa5318`). From alpha.15 every APK starts in Live mode (Firebase project `gundil-life-1`). Demo mode now only appears in builds without that file.
-- Not confirmed yet: Firestore database created, rules deployed, Email/Password sign-in turned on. Ask the user if sign-in fails.
+- Confirmed by user: Firestore database created (asia-southeast1), rules deployed, Email/Password on. Functions not deployed (Spark plan).
+- User test of alpha.15 found 2 bugs (fixed in alpha.16):
+  1. Members list empty after create/join until app restart. Cause: listener started from local cache before server saw membership; PERMISSION_DENIED closes a Firestore listener for good. Fix: `FirebaseRepository.liveQuery` re-listens with backoff (1 s..30 s).
+  2. "Waiting for location" indoors. Cause: `setMinUpdateDistanceMeters(15f)`; a phone at home never moved 15 m, and its first fix was sent before it had a circle. Fix: no min distance; `PublishGate` sends on 10 m move or every 2 min; immediate fix on start (`lastLocation` + `getCurrentLocation`); force send when circle list changes.
+- Settings > Location status: permission, background, location on, notifications, battery optimisation, service running, last fix, last sent, last error; "Send my location now" (`LocationService.refresh`) and "Battery settings".
 - Firebase project: `gundil-life-1`, region `asia-southeast1`, plan Spark (free) unless the user upgrades.
 - User asked about cost. Spark (free) plan: no Cloud Functions, so no push. alpha.13 adds on-device fallback notifications.
 - `scripts/firebase-setup.sh`: old name, forwards to `firebase.sh install`.
@@ -98,7 +103,7 @@
 - App shows friendly errors for: Email/Password off, rules not deployed, no Firestore database.
 
 ## Tests
-- App: `./gradlew testDebugUnitTest` (29 tests, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (36 tests, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).

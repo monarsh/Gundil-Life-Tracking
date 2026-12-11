@@ -4,14 +4,18 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -50,6 +54,32 @@ class FirebaseRepository : Repository {
 
     private fun uid() = auth.currentUser?.uid ?: error("Not signed in")
 
+    /**
+     * Live query that survives errors. Right after creating or joining a circle, the local
+     * cache can start a listener before the server knows you are a member; the server then
+     * answers PERMISSION_DENIED and Firestore closes that listener for good. Here we listen
+     * again after 1 s, 2 s, 4 s ... (max 30 s) until the read is allowed.
+     */
+    private fun liveQuery(query: Query): Flow<QuerySnapshot> = callbackFlow {
+        var reg: ListenerRegistration? = null
+        var backoffMs = 1_000L
+        fun subscribe() {
+            reg = query.addSnapshotListener { snap, err ->
+                if (err != null) {
+                    reg?.remove()
+                    val wait = backoffMs
+                    backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
+                    launch { delay(wait); subscribe() }
+                    return@addSnapshotListener
+                }
+                backoffMs = 1_000L
+                if (snap != null) trySend(snap)
+            }
+        }
+        subscribe()
+        awaitClose { reg?.remove() }
+    }
+
     override suspend fun signIn(email: String, password: String) {
         auth.signInWithEmailAndPassword(email.trim(), password).await()
         _user.value = auth.currentUser?.toProfile()
@@ -85,13 +115,8 @@ class FirebaseRepository : Repository {
 
     override fun circles(): Flow<List<Circle>> {
         val me = auth.currentUser?.uid ?: return emptyFlow()
-        return callbackFlow {
-            val reg = db.collection("circles").whereArrayContains("memberIds", me)
-                .addSnapshotListener { snap, _ ->
-                    trySend(snap?.documents?.mapNotNull { d -> d.toObject(Circle::class.java)?.copy(id = d.id) }.orEmpty())
-                }
-            awaitClose { reg.remove() }
-        }
+        return liveQuery(db.collection("circles").whereArrayContains("memberIds", me))
+            .map { snap -> snap.documents.mapNotNull { d -> d.toObject(Circle::class.java)?.copy(id = d.id) } }
     }
 
     private suspend fun addSelfAsMember(circleId: String) {
@@ -131,13 +156,10 @@ class FirebaseRepository : Repository {
 
     private inline fun <reified T : Any> collectionFlow(
         circleId: String, name: String, crossinline map: (T, String) -> T, orderBy: String? = null,
-    ): Flow<List<T>> = callbackFlow {
+    ): Flow<List<T>> {
         var q: Query = db.collection("circles").document(circleId).collection(name)
         if (orderBy != null) q = q.orderBy(orderBy, Query.Direction.DESCENDING).limit(100)
-        val reg = q.addSnapshotListener { snap, _ ->
-            trySend(snap?.documents?.mapNotNull { d -> d.toObject(T::class.java)?.let { map(it, d.id) } }.orEmpty())
-        }
-        awaitClose { reg.remove() }
+        return liveQuery(q).map { snap -> snap.documents.mapNotNull { d -> d.toObject(T::class.java)?.let { map(it, d.id) } } }
     }
 
     override fun members(circleId: String) = collectionFlow<Member>(circleId, "members", { m, id -> m.copy(uid = id) })
@@ -192,14 +214,10 @@ class FirebaseRepository : Repository {
         }
     }
 
-    override fun messages(circleId: String): Flow<List<ChatMessage>> = callbackFlow {
-        val reg = db.collection("circles").document(circleId).collection("messages")
-            .orderBy("createdAt", Query.Direction.DESCENDING).limit(200)
-            .addSnapshotListener { snap, _ ->
-                trySend(snap?.documents?.mapNotNull { d -> d.toObject(ChatMessage::class.java)?.copy(id = d.id) }.orEmpty().reversed())
-            }
-        awaitClose { reg.remove() }
-    }
+    override fun messages(circleId: String): Flow<List<ChatMessage>> =
+        liveQuery(db.collection("circles").document(circleId).collection("messages")
+            .orderBy("createdAt", Query.Direction.DESCENDING).limit(200))
+            .map { snap -> snap.documents.mapNotNull { d -> d.toObject(ChatMessage::class.java)?.copy(id = d.id) }.reversed() }
 
     override suspend fun sendMessage(circleId: String, text: String) {
         val me = currentUser.value ?: return
@@ -207,14 +225,11 @@ class FirebaseRepository : Repository {
         db.collection("circles").document(circleId).collection("messages").add(msg).await()
     }
 
-    override fun drives(circleId: String): Flow<List<Drive>> = callbackFlow {
+    override fun drives(circleId: String): Flow<List<Drive>> {
         val since = System.currentTimeMillis() - 7 * 86_400_000L
-        val reg = db.collection("circles").document(circleId).collection("drives")
-            .whereGreaterThan("endAt", since).orderBy("endAt", Query.Direction.DESCENDING)
-            .addSnapshotListener { snap, _ ->
-                trySend(snap?.documents?.mapNotNull { d -> d.toObject(Drive::class.java)?.copy(id = d.id) }.orEmpty())
-            }
-        awaitClose { reg.remove() }
+        return liveQuery(db.collection("circles").document(circleId).collection("drives")
+            .whereGreaterThan("endAt", since).orderBy("endAt", Query.Direction.DESCENDING))
+            .map { snap -> snap.documents.mapNotNull { d -> d.toObject(Drive::class.java)?.copy(id = d.id) } }
     }
 
     override suspend fun recordDrive(drive: Drive) {
@@ -223,14 +238,11 @@ class FirebaseRepository : Repository {
         circleIds().forEach { db.collection("circles").document(it).collection("drives").add(d).await() }
     }
 
-    override fun history(circleId: String, uid: String): Flow<List<LocationPoint>> = callbackFlow {
+    override fun history(circleId: String, uid: String): Flow<List<LocationPoint>> {
         val since = System.currentTimeMillis() - 24 * 3600_000L
-        val reg = db.collection("circles").document(circleId).collection("members").document(uid).collection("history")
-            .whereGreaterThan("time", since).orderBy("time")
-            .addSnapshotListener { snap, _ ->
-                trySend(snap?.documents?.mapNotNull { it.toObject(LocationPoint::class.java) }.orEmpty())
-            }
-        awaitClose { reg.remove() }
+        return liveQuery(db.collection("circles").document(circleId).collection("members").document(uid).collection("history")
+            .whereGreaterThan("time", since).orderBy("time"))
+            .map { snap -> snap.documents.mapNotNull { it.toObject(LocationPoint::class.java) } }
     }
 }
 

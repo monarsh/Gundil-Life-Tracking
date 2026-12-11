@@ -32,6 +32,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.gundil.lifetracking.BuildConfig
 import com.gundil.lifetracking.ui.MainViewModel
+import com.gundil.lifetracking.location.LocationChecks
+import com.gundil.lifetracking.location.LocationService
+import com.gundil.lifetracking.location.LocationStatus
+import com.gundil.lifetracking.ui.components.timeAgo
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
@@ -61,6 +69,9 @@ fun SettingsScreen(vm: MainViewModel) {
         Text("Background location lets your circle see you when the app is closed.", style = MaterialTheme.typography.bodySmall)
 
         HorizontalDivider()
+        LocationStatusSection()
+
+        HorizontalDivider()
         Text("Emergency", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(emergency, { vm.setEmergencyNumber(it.filter { c -> c.isDigit() || c == '+' }) }, Modifier.fillMaxWidth(),
             label = { Text("Number to call with SOS") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
@@ -69,5 +80,41 @@ fun SettingsScreen(vm: MainViewModel) {
         Text(if (vm.repo.isDemo) "Mode: Demo (offline, simulated circle)" else "Mode: Live (Firebase)", style = MaterialTheme.typography.bodySmall)
         Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+    }
+}
+
+@Composable
+private fun LocationStatusSection() {
+    val context = LocalContext.current
+    val status by LocationStatus.state.collectAsState()
+    // Re-read permission and GPS state every 5 s while this screen is open.
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(5_000); tick++ } }
+    val checks = remember(tick) { LocationChecks.read(context) }
+
+    Text("Location status", style = MaterialTheme.typography.titleMedium)
+    StatusLine("Precise location permission", checks.fine)
+    StatusLine("Background location (\"All the time\")", checks.background)
+    StatusLine("Phone location turned on", checks.locationOn)
+    StatusLine("Notifications allowed", checks.notifications)
+    StatusLine("Battery optimisation off", checks.batteryUnrestricted)
+    StatusLine("Sharing service running", status.running)
+    Text("Last location: " + (if (status.lastFixAt > 0) "${timeAgo(status.lastFixAt)}, ±${status.lastAccuracyM.toInt()} m" else "none yet"),
+        style = MaterialTheme.typography.bodySmall)
+    Text("Last sent to circle: " + (if (status.lastSentAt > 0) timeAgo(status.lastSentAt) else "not yet"),
+        style = MaterialTheme.typography.bodySmall)
+    status.lastError?.let { Text("Problem: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { LocationService.refresh(context) }) { Text("Send my location now") }
+        if (!checks.batteryUnrestricted) OutlinedButton(onClick = { LocationChecks.openBatterySettings(context) }) { Text("Battery settings") }
+    }
+}
+
+@Composable
+private fun StatusLine(label: String, ok: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(if (ok) "✓" else "✗", color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(end = 8.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
