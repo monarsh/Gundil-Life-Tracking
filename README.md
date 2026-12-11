@@ -49,6 +49,7 @@ Output: `app/build/outputs/apk/debug/app-debug.apk`. Needs JDK 17+ and Android S
 1. On the phone, open the latest release on GitHub and download the APK.
 2. Allow installs from your browser when Android asks.
 3. Open the APK and install. New versions install over the old one.
+4. From v1.0.0-alpha.17 the app updates itself: it shows "Update available" when a new release is on GitHub. Allow "Install unknown apps" for Gundil Life Tracking once.
 
 ## Signing
 All APKs use one fixed key: `signing/repo-signing.jks` (public, for personal sideload use). See `handover.md` > Signing.

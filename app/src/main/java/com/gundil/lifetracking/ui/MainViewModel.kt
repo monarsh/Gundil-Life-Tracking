@@ -14,6 +14,14 @@ import com.gundil.lifetracking.data.Place
 import com.gundil.lifetracking.data.ServiceLocator
 import com.gundil.lifetracking.data.Settings
 import com.gundil.lifetracking.location.LocationService
+import com.gundil.lifetracking.BuildConfig
+import com.gundil.lifetracking.update.AppRelease
+import com.gundil.lifetracking.update.SemVer
+import com.gundil.lifetracking.update.UpdateChecker
+import com.gundil.lifetracking.update.UpdateInstaller
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -117,6 +125,75 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val text = if (place != null) "$name checked in at ${place.name}" else "$name checked in"
         repo.postAlert(AlertType.CHECK_IN, text, me.lat, me.lng)
         message.value = "Checked in"
+    }
+
+    // ---- Self update from GitHub releases ----
+    sealed interface UpdateState {
+        data object Idle : UpdateState
+        data object Checking : UpdateState
+        data object UpToDate : UpdateState
+        data class Available(val release: AppRelease) : UpdateState
+        data class Downloading(val release: AppRelease, val progress: Float) : UpdateState
+        data class NeedsPermission(val release: AppRelease, val apk: File) : UpdateState
+        data class Error(val message: String) : UpdateState
+    }
+
+    val update = MutableStateFlow<UpdateState>(UpdateState.Idle)
+    val includePreReleases = MutableStateFlow(settings.includePreReleases)
+    private val currentVersion = SemVer.parse(BuildConfig.VERSION_NAME)
+
+    fun setIncludePreReleases(v: Boolean) { includePreReleases.value = v; settings.includePreReleases = v }
+
+    /** [manual] = from the Settings button: always checks and also reports "up to date". */
+    fun checkForUpdates(manual: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!manual && now - settings.lastUpdateCheck < 6 * 3_600_000L) return
+        if (update.value is UpdateState.Downloading) return
+        viewModelScope.launch {
+            update.value = UpdateState.Checking
+            try {
+                val cur = currentVersion ?: error("Unknown app version ${BuildConfig.VERSION_NAME}")
+                val releases = withContext(Dispatchers.IO) { UpdateChecker.fetch(settings.includePreReleases) }
+                settings.lastUpdateCheck = now
+                val newest = UpdateChecker.newest(releases, cur)
+                update.value = when {
+                    newest == null -> if (manual) UpdateState.UpToDate else UpdateState.Idle
+                    !manual && newest.tag == settings.skippedVersion -> UpdateState.Idle
+                    else -> UpdateState.Available(newest)
+                }
+            } catch (e: Exception) {
+                update.value = if (manual) UpdateState.Error(e.message ?: e.toString()) else UpdateState.Idle
+            }
+        }
+    }
+
+    fun skipUpdate(release: AppRelease) { settings.skippedVersion = release.tag; update.value = UpdateState.Idle }
+    fun dismissUpdate() { update.value = UpdateState.Idle }
+
+    fun downloadAndInstall(release: AppRelease) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            update.value = UpdateState.Downloading(release, 0f)
+            try {
+                val apk = withContext(Dispatchers.IO) {
+                    UpdateInstaller.download(app, release) { p -> update.value = UpdateState.Downloading(release, p) }
+                }
+                installOrAsk(release, apk)
+            } catch (e: Exception) {
+                update.value = UpdateState.Error(e.message ?: e.toString())
+            }
+        }
+    }
+
+    /** Called again when the user comes back from the "install unknown apps" setting. */
+    fun installOrAsk(release: AppRelease, apk: File) {
+        val app = getApplication<Application>()
+        if (UpdateInstaller.canInstall(app)) {
+            update.value = UpdateState.Idle
+            UpdateInstaller.install(app, apk)
+        } else {
+            update.value = UpdateState.NeedsPermission(release, apk)
+        }
     }
 
     fun startSharingIfAllowed() { if (sharing.value && user.value != null) LocationService.start(getApplication()) }

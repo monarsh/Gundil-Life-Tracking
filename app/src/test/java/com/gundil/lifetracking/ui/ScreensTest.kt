@@ -57,6 +57,7 @@ class ScreensTest {
         compose.waitUntil(5_000) { vm.user.value != null }
         compose.setContent { GundilTheme { SettingsScreen(vm) } }
         compose.onNodeWithText("Mode: Demo", substring = true).assertExists()
-        compose.onNodeWithText("Version", substring = true).assertExists()
+        compose.onNodeWithText("Installed:", substring = true).assertExists()
+        compose.onNodeWithText("Check for updates").assertExists()
     }
 }

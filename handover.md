@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.16` (versionCode 16). Tag `v1.0.0-alpha.16` (made by CI). Pre-release.
+- `1.0.0-alpha.17` (versionCode 17). Tag `v1.0.0-alpha.17` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.16` (members-after-join and indoor location fixes).
 - Earlier: `v1.0.0-alpha.15` (first Live mode APK).
 - Earlier: `v1.0.0-alpha.14` (script retry, separate deploys).
 - Earlier: `v1.0.0-alpha.13` (on-device notification fallback).
@@ -102,8 +103,15 @@
 - No Google account is signed in to the cloud session. The user must run `scripts/firebase-setup.sh` or use the console.
 - App shows friendly errors for: Email/Password off, rules not deployed, no Firestore database.
 
+## Self update (alpha.17)
+- `update/UpdateChecker.kt`: GitHub API `repos/monarsh/Gundil-Life-Tracking/releases?per_page=50` (public, no token). Picks highest SemVer above installed version (`update/Versions.kt`); GitHub list order is not version order. Skips drafts and releases without `.apk`. Option "Include pre-releases" (default on).
+- `update/UpdateInstaller.kt`: downloads APK to `cacheDir/updates`, checks SHA-256 against asset `digest`, opens system installer via FileProvider `${applicationId}.updates` (`res/xml/update_paths.xml`). Needs `REQUEST_INSTALL_PACKAGES`; user allows "Install unknown apps" once.
+- Auto check in `MainActivity.onResume`, max every 6 h; manual check in Settings > App updates. "Skip this version" stored in Settings.
+- Android always shows its install confirm screen for sideloaded apps; silent update is not possible. Same signing key (repo key) is required, so this works from alpha.6+ installs.
+- Release must keep the APK as a release asset (CI does this).
+
 ## Tests
-- App: `./gradlew testDebugUnitTest` (36 tests, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (43 tests, incl. SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).

@@ -46,6 +46,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.gundil.lifetracking.ui.MainViewModel
 import com.gundil.lifetracking.ui.components.MapController
+import com.gundil.lifetracking.ui.components.UpdateDialog
 import com.gundil.lifetracking.ui.screens.AlertsScreen
 import com.gundil.lifetracking.ui.screens.AuthScreen
 import com.gundil.lifetracking.ui.screens.ChatScreen
@@ -57,6 +58,11 @@ import com.gundil.lifetracking.ui.theme.GundilTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+
+    override fun onResume() {
+        super.onResume()
+        vm.checkForUpdates(manual = false)   // at most every 6 h
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +76,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
                     Box(Modifier.padding(pad)) {
                         if (user == null) AuthScreen(vm) else { RequestPermissions(vm); MainNav(vm) }
+                        UpdateDialog(vm)
                     }
                 }
             }

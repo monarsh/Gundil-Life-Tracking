@@ -78,7 +78,8 @@ fun SettingsScreen(vm: MainViewModel) {
 
         HorizontalDivider()
         Text(if (vm.repo.isDemo) "Mode: Demo (offline, simulated circle)" else "Mode: Live (Firebase)", style = MaterialTheme.typography.bodySmall)
-        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
+        UpdateSection(vm)
         OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
     }
 }
@@ -117,4 +118,23 @@ private fun StatusLine(label: String, ok: Boolean) {
             modifier = Modifier.padding(end = 8.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+@Composable
+private fun UpdateSection(vm: MainViewModel) {
+    val state by vm.update.collectAsState()
+    val pre by vm.includePreReleases.collectAsState()
+    Text("App updates", style = MaterialTheme.typography.titleMedium)
+    Text("Installed: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Include pre-releases")
+            Text("Test versions such as 1.0.0-alpha.17", style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(pre, { vm.setIncludePreReleases(it) })
+    }
+    OutlinedButton(onClick = { vm.checkForUpdates(manual = true) }, enabled = state !is MainViewModel.UpdateState.Checking) {
+        Text(if (state is MainViewModel.UpdateState.Checking) "Checking..." else "Check for updates")
+    }
+    if (state is MainViewModel.UpdateState.UpToDate) Text("You have the newest version.", style = MaterialTheme.typography.bodySmall)
 }
