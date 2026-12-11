@@ -47,7 +47,8 @@ After `install`, turn on Email/Password sign-in in the console. The script print
 ## Free plan (Spark) or Blaze
 - Spark (free): sign-in, map, sharing, places, chat, SOS all work. Notifications come from the phone itself while location sharing runs. If sharing is off or Android stops the app, no notification.
 - Blaze (pay-as-you-go, needs a card): adds push by Cloud Functions, also when the app is closed. Family use stays in the free quota. Set a $1 budget alert in Google Cloud Billing.
-- On Spark, `install` and `deploy` fail at the functions step. Rules still deploy first; ignore the functions error, or deploy rules only: `npx firebase-tools deploy --only firestore`.
+- On Spark, the script deploys rules, then tries functions. The functions step shows a warning and the script goes on.
+- New project: the Firestore API needs a few minutes after first use. The script retries the database step up to 5 times, 60 s apart.
 
 ## Push notifications
 The Cloud Function `onAlertCreated` (`functions/index.js`) sends a push to every other circle member when an alert is written: SOS, arrive, leave, low battery.
@@ -62,7 +63,7 @@ Repo Settings > Secrets and variables > Actions > New repository secret.
 
 | Secret | Value | Used by |
 |---|---|---|
-| `GOOGLE_SERVICES_JSON` | Full content of `app/google-services.json` | APK build: Live mode APK |
+| `GOOGLE_SERVICES_JSON` | Optional. Not needed when `app/google-services.json` is committed | APK build: Live mode APK |
 | `FIREBASE_PROJECT_ID` | Your project ID | Backend deploy |
 | `FIREBASE_SERVICE_ACCOUNT` | Service account JSON key | Backend deploy (rules + functions) |
 
@@ -77,4 +78,4 @@ Make the service account key: Firebase console > Project settings > Service acco
 6. Close the app on phone 2. Press SOS on phone 1. Phone 2 gets a push notification.
 
 ## Notes
-- `google-services.json` and `.firebaserc` are in `.gitignore`. Do not commit them.
+- Commit `app/google-services.json` so CI builds Live mode APKs (no secret needed). It holds client IDs only; the Firestore rules protect the data. `.firebaserc` stays local.

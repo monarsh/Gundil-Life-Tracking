@@ -11,8 +11,8 @@
 .kotlin/
 *.keystore
 *.jks
-# Firebase config is project-specific; add your own
-app/google-services.json
+# app/google-services.json is committed on purpose (no GitHub secrets).
+# It holds client IDs only; Firestore rules protect the data.
 .firebaserc
 
 # Private signing keys (the public repo key lives in signing/)

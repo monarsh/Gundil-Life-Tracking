@@ -135,7 +135,7 @@ cmd_install() {
   fb apps:sdkconfig ANDROID "${APP_ID:-<app-id>}" --project "$P" -o app/google-services.json
 
   say "Create Firestore database in $LOCATION (skipped if it exists)"
-  fb firestore:databases:create "(default)" --location "$LOCATION" --project "$P" || true
+  create_database
 
   PROJECT="$P"; SKIP_TESTS=1
   # On a deploy error, still show the manual steps (Blaze plan is the usual cause).
@@ -157,6 +157,25 @@ Install notes. Manual steps:
 MSG
 }
 
+# A new project needs a few minutes before the Firestore API answers: retry.
+create_database() {
+  if [ "$DRY" = 1 ]; then fb firestore:databases:create "(default)" --location "$LOCATION" --project "$P"; return; fi
+  local i out
+  for i in 1 2 3 4 5 6; do
+    if out="$($FB firestore:databases:create "(default)" --location "$LOCATION" --project "$P" 2>&1)"; then
+      echo "$out"; return 0
+    fi
+    if grep -qiE "already exists|ALREADY_EXISTS" <<<"$out"; then echo "Database exists."; return 0; fi
+    if grep -qiE "403|has not been used|disabled|propagate" <<<"$out" && [ "$i" -lt 6 ]; then
+      echo "Firestore API is still starting. Retry $i/5 in 60 s..."
+      sleep "${RETRY_SLEEP:-60}"
+      continue
+    fi
+    echo "$out" >&2
+    die "Could not create the Firestore database. Create it in the console (Build > Firestore Database > Create database, location $LOCATION), then run: $0 deploy"
+  done
+}
+
 android_app_id() {
   $FB apps:list ANDROID --project "$P" --json | node -e '
     let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
@@ -176,13 +195,21 @@ cmd_deploy() {
     fb emulators:exec --only firestore --project demo-gundil "npm --prefix firebase/rules-test test"
     run rm -f firestore-debug.log
   fi
-  say "Deploy rules, indexes and functions to $P (region $R)"
+  say "Deploy Firestore rules and indexes to $P"
+  fb deploy --only firestore --project "$P" --force
+
+  say "Deploy push functions to $P (region $R). Needs the Blaze plan."
   if [ "$DRY" = 1 ]; then
-    echo "[dry-run] FUNCTION_REGION=$R $FB deploy --only firestore,functions --project $P --force"
-  else
-    FUNCTION_REGION="$R" $FB deploy --only firestore,functions --project "$P" --force
+    echo "[dry-run] FUNCTION_REGION=$R $FB deploy --only functions --project $P --force"
+  elif ! FUNCTION_REGION="$R" $FB deploy --only functions --project "$P" --force; then
+    FUNCS_FAILED=1
+    warn "Functions not deployed (usual cause: free Spark plan). The app still works:"
+    warn "phones show notifications themselves while sharing runs."
+    warn "For push when the app is closed: upgrade to Blaze, then run: $0 deploy --skip-tests"
   fi
-  if [ "$DRY" = 1 ]; then say "Dry run done. Nothing changed."; else say "Deployed to $P"; fi
+  if [ "$DRY" = 1 ]; then say "Dry run done. Nothing changed."
+  elif [ "${FUNCS_FAILED:-0}" = 1 ]; then say "Rules deployed to $P. Functions not deployed (free plan)."
+  else say "Rules and functions deployed to $P"; fi
 }
 
 wipe_data() {

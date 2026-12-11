@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.13` (versionCode 13). Tag `v1.0.0-alpha.13` (made by CI). Pre-release.
+- `1.0.0-alpha.14` (versionCode 14). Tag `v1.0.0-alpha.14` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.13` (on-device notification fallback).
 - Earlier: `v1.0.0-alpha.12` (script: add Firebase to existing GCP project).
 - Earlier: `v1.0.0-alpha.11` (script tool checks, headless login).
 - Earlier: `v1.0.0-alpha.10` (backend script).
@@ -74,6 +75,8 @@
 - `scripts/firebase.sh`: Firebase backend manager, run on user's computer. Commands `install`, `deploy`, `reset`, `uninstall`, `status`. Options `--project`, `--dry-run`, `--yes`. `reset`/`uninstall` need the typed project ID. Region saved in `.gundil-firebase` (gitignored). `uninstall` deploys `firebase/firestore.deny.rules`. Env `FB` overrides the Firebase CLI command (used for tests with a fake CLI). Checks: project ID format, node/npm/npx (Node 20+), java for rules tests. Uses `login --no-localhost` over SSH or without a desktop.
 - User machine: Debian 13 (trixie), over SSH likely. First run failed: no Node.js and project ID `1010` (invalid). Fixed in alpha.11.
 - Second run: login OK; `projects:create gundil-life-1` made the Google Cloud project but failed to add Firebase. alpha.12: on create failure the script runs `projects:addfirebase`, else prints console steps (accept Firebase terms, "Add Firebase to Google Cloud project").
+- Third run: Firebase added to `gundil-life-1`; Android app registered (App ID `1:125406796437:android:a6ff890339c011ea9e999c`); `app/google-services.json` downloaded on the user's Debian machine. Database create failed: Firestore API just enabled (403, propagation). alpha.14: retry database create; deploy rules and functions separately (functions failure on Spark is a warning); `app/google-services.json` no longer gitignored. User must commit and push it from Debian.
+- Firebase project: `gundil-life-1`, region `asia-southeast1`, plan Spark (free) unless the user upgrades.
 - User asked about cost. Spark (free) plan: no Cloud Functions, so no push. alpha.13 adds on-device fallback notifications.
 - `scripts/firebase-setup.sh`: old name, forwards to `firebase.sh install`.
 - `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
