@@ -17,9 +17,10 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * Firestore layout:
- *  users/{uid}                         name, email, sharing
- *  users/{uid}/history/{id}            lat, lng, time
- *  circles/{cid}                       name, inviteCode, ownerId, memberIds[]
+ *  users/{uid}                         name, email, fcmTokens[]   (owner only)
+ *  invites/{code}                      circleId, createdBy        (get by code, no list)
+ *  circles/{cid}                       name, inviteCode, ownerId, memberIds[], joinCode
+ *  circles/{cid}/members/{uid}/history/{id}   lat, lng, time   (circle members only)
  *  circles/{cid}/members/{uid}         Member
  *  circles/{cid}/places/{pid}          Place
  *  circles/{cid}/alerts/{aid}          Alert
@@ -99,18 +100,24 @@ class FirebaseRepository : Repository {
 
     override suspend fun createCircle(name: String): Circle {
         val ref = db.collection("circles").document()
-        val circle = Circle(ref.id, name.trim(), InviteCodes.generate(), uid(), listOf(uid()))
+        var code = InviteCodes.generate()
+        while (db.collection("invites").document(code).get().await().exists()) code = InviteCodes.generate()
+        val circle = Circle(ref.id, name.trim(), code, uid(), listOf(uid()))
         ref.set(circle.copy(id = "")).await()
+        db.collection("invites").document(code).set(mapOf("circleId" to ref.id, "createdBy" to uid())).await()
         addSelfAsMember(ref.id)
         return circle
     }
 
     override suspend fun joinCircle(inviteCode: String): Circle {
         val code = InviteCodes.normalize(inviteCode)
-        val doc = db.collection("circles").whereEqualTo("inviteCode", code).limit(1).get().await()
-            .documents.firstOrNull() ?: error("No circle found for code $code")
-        doc.reference.update("memberIds", FieldValue.arrayUnion(uid())).await()
-        addSelfAsMember(doc.id)
+        val invite = db.collection("invites").document(code).get().await()
+        val circleId = invite.getString("circleId") ?: error("No circle found for code $code")
+        val ref = db.collection("circles").document(circleId)
+        // Rules check that joinCode matches an invite for this circle.
+        ref.update(mapOf("memberIds" to FieldValue.arrayUnion(uid()), "joinCode" to code)).await()
+        addSelfAsMember(circleId)
+        val doc = ref.get().await()
         return doc.toObject(Circle::class.java)!!.copy(id = doc.id)
     }
 
@@ -152,13 +159,17 @@ class FirebaseRepository : Repository {
             "accuracy" to location.accuracy, "speedMps" to location.speedMps, "battery" to location.battery,
             "charging" to location.charging, "sharing" to true, "updatedAt" to now,
         )
-        circleIds().forEach {
+        val circles = circleIds()
+        circles.forEach {
             db.collection("circles").document(it).collection("members").document(me.uid).set(data, SetOptions.merge())
         }
         if (now - lastHistoryAt > 5 * 60_000) {
             lastHistoryAt = now
-            db.collection("users").document(me.uid).collection("history")
-                .add(LocationPoint(location.lat, location.lng, now))
+            // History lives under each circle so only circle members can read it.
+            circles.forEach {
+                db.collection("circles").document(it).collection("members").document(me.uid)
+                    .collection("history").add(LocationPoint(location.lat, location.lng, now))
+            }
         }
     }
 
@@ -179,9 +190,9 @@ class FirebaseRepository : Repository {
         }
     }
 
-    override fun history(uid: String): Flow<List<LocationPoint>> = callbackFlow {
+    override fun history(circleId: String, uid: String): Flow<List<LocationPoint>> = callbackFlow {
         val since = System.currentTimeMillis() - 24 * 3600_000L
-        val reg = db.collection("users").document(uid).collection("history")
+        val reg = db.collection("circles").document(circleId).collection("members").document(uid).collection("history")
             .whereGreaterThan("time", since).orderBy("time")
             .addSnapshotListener { snap, _ ->
                 trySend(snap?.documents?.mapNotNull { it.toObject(LocationPoint::class.java) }.orEmpty())

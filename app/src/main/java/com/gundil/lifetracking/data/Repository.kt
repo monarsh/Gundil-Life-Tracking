@@ -29,5 +29,6 @@ interface Repository {
     suspend fun setSharing(enabled: Boolean)
     suspend fun postAlert(type: AlertType, message: String, lat: Double? = null, lng: Double? = null)
 
-    fun history(uid: String): Flow<List<LocationPoint>>
+    /** Last 24 h of [uid]'s positions, readable only by members of [circleId]. */
+    fun history(circleId: String, uid: String): Flow<List<LocationPoint>>
 }

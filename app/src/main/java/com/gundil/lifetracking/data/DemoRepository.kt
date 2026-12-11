@@ -149,7 +149,7 @@ class DemoRepository : Repository {
         alerts.update { all -> all.mapValues { (_, l) -> l + a } }
     }
 
-    override fun history(uid: String): Flow<List<LocationPoint>> =
+    override fun history(circleId: String, uid: String): Flow<List<LocationPoint>> =
         if (uid == "me") historyPoints else members.map { all ->
             val m = all.values.flatten().firstOrNull { it.uid == uid } ?: return@map emptyList()
             (0 until 24).map { h -> LocationPoint(m.lat + sin(h / 3.0) * 0.004, m.lng + cos(h / 3.0) * 0.004, m.updatedAt - h * 3600_000L) }.reversed()

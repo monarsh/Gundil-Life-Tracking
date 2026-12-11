@@ -51,7 +51,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val alerts: StateFlow<List<Alert>> = perCircle { repo.alerts(it) }
 
     val focusedMember = MutableStateFlow<String?>(null)
-    val history: StateFlow<List<LocationPoint>> = focusedMember.flatMapLatest { if (it == null) emptyFlow() else repo.history(it) }
+    val history: StateFlow<List<LocationPoint>> = combine(focusedMember, circle) { uid, c -> uid to c?.id }.flatMapLatest { (uid, cid) ->
+        if (uid == null || cid == null) flowOf(emptyList()) else repo.history(cid, uid)
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private fun run(block: suspend () -> Unit) = viewModelScope.launch {

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths: ['firebase/**', 'firebase.json', 'functions/**']
+  pull_request:
+    paths: ['firebase/**', 'firebase.json', 'functions/**']
   workflow_dispatch:
 
 jobs:
@@ -30,8 +32,19 @@ jobs:
         working-directory: functions
         run: npm ci --no-audit --no-fund && npm test
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Test Firestore rules (emulator)
+        run: |
+          npm ci --prefix firebase/rules-test --no-audit --no-fund
+          npx --yes firebase-tools@latest emulators:exec --only firestore --project demo-gundil \
+            "npm --prefix firebase/rules-test test"
+
       - name: Deploy rules, indexes and functions
-        if: env.SKIP != 'true'
+        if: env.SKIP != 'true' && github.event_name != 'pull_request'
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           PID: ${{ secrets.FIREBASE_PROJECT_ID }}

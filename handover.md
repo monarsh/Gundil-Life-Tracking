@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.6` (versionCode 6). Tag `v1.0.0-alpha.6` (made by CI). Pre-release.
+- `1.0.0-alpha.7` (versionCode 7). Tag `v1.0.0-alpha.7` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.6` (Android Auto, tablet, fixed key).
 - Earlier: `v1.0.0-alpha.5` (repo key config, but key file was not committed: random key).
 - Earlier: `v1.0.0-alpha.4` (signing support, random key in CI).
 - Earlier: `v1.0.0-alpha.3` (push notifications).
@@ -55,7 +56,9 @@
 - `location/GeofenceSync.kt`, `GeofenceReceiver.kt`: place arrive/leave alerts.
 - `location/BootReceiver.kt`: restarts sharing after reboot.
 - `ui/MainViewModel.kt`: app state. `ui/screens/*`: Auth, Map, Places, Alerts, Circle, Settings.
-- `firebase/firestore.rules`: security rules. `firebase.json` points Firebase CLI to them.
+- `firebase/firestore.rules`: security rules. Circles readable by members only. Join needs `invites/{code}` (get by code, no list); client writes `joinCode` with the `memberIds` update. History at `circles/{cid}/members/{uid}/history` (members only).
+- `firebase/rules-test/`: 12 rules tests on the Firestore emulator: `npx firebase-tools emulators:exec --only firestore --project demo-gundil "npm --prefix firebase/rules-test test"`. CI runs them in `firebase-deploy.yml`.
+- `firebase.json` points Firebase CLI to rules, indexes and functions.
 - `scripts/firebase-setup.sh`: one-time Firebase project setup (run on user's computer).
 - `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
 - `.github/workflows/firebase-deploy.yml`: tests functions; deploys rules + functions when `firebase/**`, `functions/**` or `firebase.json` change. Needs secrets `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`. Deploy skips if missing. Optional repo variable `FUNCTION_REGION`.
@@ -77,5 +80,4 @@
 - Push needs Blaze plan and a deployed function. Not tested end-to-end: no Firebase project exists yet.
 - Live mode: LocationService no longer shows alerts from the Firestore listener (FCM does it). Demo mode still notifies locally.
 - CI ships the debug build type, signed with the fixed key. Release build type (minify on) is not tested.
-- History read rule allows any signed-in user. Tighten to circle members.
 - No automated tests yet.

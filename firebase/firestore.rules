@@ -2,38 +2,72 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function circle(circleId) { return get(/databases/$(database)/documents/circles/$(circleId)); }
     function isMember(circleId) {
-      return signedIn() && request.auth.uid in get(/databases/$(database)/documents/circles/$(circleId)).data.memberIds;
+      return signedIn() && exists(/databases/$(database)/documents/circles/$(circleId))
+        && me() in circle(circleId).data.memberIds;
     }
 
+    // Private profile and push tokens: owner only.
     match /users/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
-      match /history/{id} {
-        allow write: if signedIn() && request.auth.uid == uid;
-        // Circle members may view history; tighten if needed.
-        allow read: if signedIn();
-      }
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // Invite codes: readable only by exact code (no listing), made by the circle owner.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == me()
+        && circle(request.resource.data.circleId).data.ownerId == me();
+      allow delete: if signedIn() && resource.data.createdBy == me();
+      allow update: if false;
     }
 
     match /circles/{circleId} {
-      // Any signed-in user may look up a circle by invite code and add themselves.
-      allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isMember(circleId)
-        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
-            && request.resource.data.memberIds.hasAll(resource.data.memberIds));
-      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+      // Members only. Works for queries with array-contains on memberIds.
+      allow read: if signedIn() && me() in resource.data.memberIds;
+
+      allow create: if signedIn() && request.resource.data.ownerId == me()
+        && request.resource.data.memberIds == [me()];
+
+      // 1) Members edit the circle but cannot change membership.
+      // 2) Join: add only yourself, with a valid invite code for this circle.
+      // 3) Leave: remove only yourself.
+      allow update: if signedIn() && (
+        (me() in resource.data.memberIds
+          && request.resource.data.memberIds == resource.data.memberIds
+          && request.resource.data.ownerId == resource.data.ownerId)
+        || (!(me() in resource.data.memberIds)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'joinCode'])
+          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([me()].toSet())
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.joinCode)).data.circleId == circleId)
+        || (me() in resource.data.memberIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([me()].toSet())
+          && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1)
+      );
+      allow delete: if signedIn() && resource.data.ownerId == me();
 
       match /members/{uid} {
         allow read: if isMember(circleId);
-        allow write: if signedIn() && request.auth.uid == uid;
+        allow create, update: if isMember(circleId) && me() == uid;
+        // Delete own member doc (leave) even if membership was already removed.
+        allow delete: if signedIn() && me() == uid;
+
+        match /history/{id} {
+          allow read: if isMember(circleId);
+          allow create: if isMember(circleId) && me() == uid;
+          allow update, delete: if signedIn() && me() == uid;
+        }
       }
       match /places/{id} {
         allow read, write: if isMember(circleId);
       }
       match /alerts/{id} {
         allow read: if isMember(circleId);
-        allow create: if isMember(circleId) && request.resource.data.fromUid == request.auth.uid;
+        allow create: if isMember(circleId) && request.resource.data.fromUid == me();
       }
     }
   }
