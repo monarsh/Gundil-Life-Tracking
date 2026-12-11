@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.12` (versionCode 12). Tag `v1.0.0-alpha.12` (made by CI). Pre-release.
+- `1.0.0-alpha.13` (versionCode 13). Tag `v1.0.0-alpha.13` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.12` (script: add Firebase to existing GCP project).
 - Earlier: `v1.0.0-alpha.11` (script tool checks, headless login).
 - Earlier: `v1.0.0-alpha.10` (backend script).
 - Earlier: `v1.0.0-alpha.9` (chat, check-in, driving report, dark map).
@@ -73,7 +74,7 @@
 - `scripts/firebase.sh`: Firebase backend manager, run on user's computer. Commands `install`, `deploy`, `reset`, `uninstall`, `status`. Options `--project`, `--dry-run`, `--yes`. `reset`/`uninstall` need the typed project ID. Region saved in `.gundil-firebase` (gitignored). `uninstall` deploys `firebase/firestore.deny.rules`. Env `FB` overrides the Firebase CLI command (used for tests with a fake CLI). Checks: project ID format, node/npm/npx (Node 20+), java for rules tests. Uses `login --no-localhost` over SSH or without a desktop.
 - User machine: Debian 13 (trixie), over SSH likely. First run failed: no Node.js and project ID `1010` (invalid). Fixed in alpha.11.
 - Second run: login OK; `projects:create gundil-life-1` made the Google Cloud project but failed to add Firebase. alpha.12: on create failure the script runs `projects:addfirebase`, else prints console steps (accept Firebase terms, "Add Firebase to Google Cloud project").
-- Open question to user: add local alert notifications when the project stays on the free Spark plan (no Cloud Functions, so no push)? Not answered yet.
+- User asked about cost. Spark (free) plan: no Cloud Functions, so no push. alpha.13 adds on-device fallback notifications.
 - `scripts/firebase-setup.sh`: old name, forwards to `firebase.sh install`.
 - `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
 - `.github/workflows/firebase-deploy.yml`: tests functions; deploys rules + functions when `firebase/**`, `functions/**` or `firebase.json` change. Needs secrets `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`. Deploy skips if missing. Optional repo variable `FUNCTION_REGION`.
@@ -99,5 +100,5 @@
 
 ## Known limits / next steps
 - Push needs Blaze plan and a deployed function. Not tested end-to-end: no Firebase project exists yet.
-- Live mode: LocationService no longer shows alerts from the Firestore listener (FCM does it). Demo mode still notifies locally.
+- Notifications: LocationService listens to alerts and chat of all circles and shows them on the device (works on free Spark plan while sharing runs). On Blaze, FCM push also arrives; `Notifications.showOnce` + `SeenIds` (per process, 500 ids) show each id once. Closed app or stopped sharing on Spark: no notification.
 - CI ships the debug build type, signed with the fixed key. Release build type (minify on) is not tested.

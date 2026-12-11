@@ -18,3 +18,4 @@ None yet.
 - v1.0.0-alpha.10 — Backend script `scripts/firebase.sh`: install, deploy (with tests), reset (delete all data), uninstall (delete functions and data, block access, remove local config), status. Dry-run mode and typed confirm for destructive commands. App code unchanged.
 - v1.0.0-alpha.11 — Backend script fixes: checks for Node.js 20+, npm, npx and Java, with install commands for Debian, Ubuntu and macOS. Rejects invalid project IDs before any change. Sign-in works on machines without a browser (SSH).
 - v1.0.0-alpha.12 — Backend script: when project creation fails after the Google Cloud project exists, add Firebase to that project; else show the console steps. Ignore `firebase-debug.log`.
+- v1.0.0-alpha.13 — Free plan fallback: the phone shows alert and chat notifications itself while location sharing runs, so notifications work without Cloud Functions (Spark plan). With push on the Blaze plan, each alert or message still shows only once.

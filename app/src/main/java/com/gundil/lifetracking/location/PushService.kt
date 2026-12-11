@@ -19,8 +19,8 @@ class PushService : FirebaseMessagingService() {
         val type = d["type"] ?: AlertType.INFO.name
         val title = d["title"] ?: getString(com.gundil.lifetracking.R.string.app_name)
         val body = d["body"] ?: return
-        val id = d["alertId"]?.hashCode() ?: System.currentTimeMillis().toInt()
+        val key = d["alertId"] ?: System.currentTimeMillis().toString()
         val channel = if (type == "CHAT") Notifications.CHANNEL_CHAT else null
-        Notifications.show(this, id, title, body, sos = type == AlertType.SOS.name, channel = channel)
+        Notifications.showOnce(this, key, title, body, sos = type == AlertType.SOS.name, channel = channel)
     }
 }

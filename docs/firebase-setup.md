@@ -44,6 +44,11 @@ After `install`, turn on Email/Password sign-in in the console. The script print
 6. Firestore > Rules: paste `firebase/firestore.rules` and publish.
 7. Upgrade to Blaze. Deploy the push function (see Push notifications).
 
+## Free plan (Spark) or Blaze
+- Spark (free): sign-in, map, sharing, places, chat, SOS all work. Notifications come from the phone itself while location sharing runs. If sharing is off or Android stops the app, no notification.
+- Blaze (pay-as-you-go, needs a card): adds push by Cloud Functions, also when the app is closed. Family use stays in the free quota. Set a $1 budget alert in Google Cloud Billing.
+- On Spark, `install` and `deploy` fail at the functions step. Rules still deploy first; ignore the functions error, or deploy rules only: `npx firebase-tools deploy --only firestore`.
+
 ## Push notifications
 The Cloud Function `onAlertCreated` (`functions/index.js`) sends a push to every other circle member when an alert is written: SOS, arrive, leave, low battery.
 - Needs the **Blaze** (pay-as-you-go) plan. Cloud Functions do not run on the free Spark plan. Normal family use stays inside the free quota.

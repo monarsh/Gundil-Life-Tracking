@@ -19,6 +19,8 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.gundil.lifetracking.R
 import com.gundil.lifetracking.data.Alert
+import com.gundil.lifetracking.data.ChatMessage
+import com.gundil.lifetracking.data.Circle
 import com.gundil.lifetracking.data.AlertType
 import com.gundil.lifetracking.data.Place
 import com.gundil.lifetracking.data.MyLocation
@@ -37,7 +39,6 @@ class LocationService : LifecycleService() {
     private val repo by lazy { ServiceLocator.repository(this) }
     private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val startedAt = System.currentTimeMillis()
-    private val seenAlerts = HashSet<String>()
     private var lowBatteryReported = false
     private val driveTracker = DriveTracker()
 
@@ -83,22 +84,33 @@ class LocationService : LifecycleService() {
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    private class CircleFeed(val circle: Circle, val places: List<Place>, val alerts: List<Alert>, val messages: List<ChatMessage>)
+
+    /**
+     * Keeps geofences in sync and shows alert and chat notifications on the device.
+     * This is the fallback for the free Spark plan (no Cloud Functions, no push). On Blaze,
+     * push may show the same item first; [Notifications.showOnce] stops the second copy.
+     */
     private fun watchCircles() {
         lifecycleScope.launch {
             repo.circles().flatMapLatest { circles ->
-                if (circles.isEmpty()) flowOf(emptyList<Place>() to emptyList<Alert>())
-                else combine(circles.map { c -> combine(repo.places(c.id), repo.alerts(c.id)) { p, a -> p to a } }) { arr ->
-                    arr.flatMap { it.first } to arr.flatMap { it.second }
-                }
-            }.collect { (places, alerts) ->
-                GeofenceSync.sync(this@LocationService, places)
-                // Live mode: the Cloud Function pushes alerts via FCM. Demo mode: notify locally.
-                if (!repo.isDemo) return@collect
+                if (circles.isEmpty()) flowOf(emptyList())
+                else combine(circles.map { c ->
+                    combine(repo.places(c.id), repo.alerts(c.id), repo.messages(c.id)) { p, a, m -> CircleFeed(c, p, a, m) }
+                }) { it.toList() }
+            }.collect { feeds ->
+                GeofenceSync.sync(this@LocationService, feeds.flatMap { it.places })
                 val me = repo.currentUser.value?.uid
-                alerts.filter { it.createdAt >= startedAt && it.fromUid != me && seenAlerts.add(it.id) }.forEach { a ->
-                    val sos = a.type == AlertType.SOS.name
-                    Notifications.show(this@LocationService, a.id.hashCode(),
-                        if (sos) "SOS from ${a.fromName}" else a.fromName.ifBlank { getString(R.string.app_name) }, a.message, sos)
+                feeds.forEach { f ->
+                    f.alerts.filter { it.createdAt >= startedAt && it.fromUid != me }.forEach { a ->
+                        val sos = a.type == AlertType.SOS.name
+                        Notifications.showOnce(this@LocationService, a.id,
+                            if (sos) "SOS from ${a.fromName}" else a.fromName.ifBlank { getString(R.string.app_name) }, a.message, sos)
+                    }
+                    f.messages.filter { it.createdAt >= startedAt && it.fromUid != me }.forEach { m ->
+                        Notifications.showOnce(this@LocationService, m.id, "${m.fromName} · ${f.circle.name}", m.text,
+                            channel = Notifications.CHANNEL_CHAT)
+                    }
                 }
             }
         }

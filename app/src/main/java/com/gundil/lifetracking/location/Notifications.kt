@@ -19,6 +19,13 @@ object Notifications {
     const val CHANNEL_SOS = "sos"
     const val CHANNEL_CHAT = "chat"
 
+    private val seen = SeenIds()
+
+    /** Shows a notification once per [key] (alert or message id), from push or on-device. */
+    fun showOnce(context: Context, key: String, title: String, text: String, sos: Boolean = false, channel: String? = null) {
+        if (seen.firstTime(key)) show(context, key.hashCode(), title, text, sos, channel)
+    }
+
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
@@ -49,6 +56,7 @@ object Notifications {
             .setCategory(if (sos) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_STATUS)
             .setContentIntent(openAppIntent(context))
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .build()
         NotificationManagerCompat.from(context).notify(id, n)
     }
