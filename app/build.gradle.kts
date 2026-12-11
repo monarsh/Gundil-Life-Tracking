@@ -24,8 +24,8 @@ android {
         applicationId = "com.gundil.lifetracking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.0.0-alpha.7"
+        versionCode = 8
+        versionName = "1.0.0-alpha.8"
     }
 
     signingConfigs {
@@ -55,6 +55,16 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+            // Optional: -ProbolectricRepo=<maven url> when Maven Central rate-limits downloads.
+            (project.findProperty("robolectricRepo") as String?)?.let { repo ->
+                all { it.systemProperty("robolectric.dependency.repo.url", repo) }
+            }
+        }
     }
     buildFeatures {
         compose = true
@@ -86,4 +96,13 @@ dependencies {
     implementation(libs.androidx.car.app)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }

@@ -13,3 +13,4 @@ None yet.
 - v1.0.0-alpha.5 — Gradle and CI set to use the repo key `signing/repo-signing.jks`. The key file was missing from the commit, so this APK still has a random key.
 - v1.0.0-alpha.6 — Android Auto support: member map with distance and battery, tap to navigate, places list, SOS from the car. Tablet layout: side navigation rail and member panel on wide screens; Wi-Fi-only tablets supported. Commit the repo signing key: first APK with the fixed key. Uninstall alpha.1–5 once first.
 - v1.0.0-alpha.7 — Tighter Firestore rules. Location history moved under each circle; only circle members can read it. Circles are readable by members only. Joining uses invite code documents that cannot be listed. 12 rules tests on the Firestore emulator, run in CI.
+- v1.0.0-alpha.8 — Automatic tests: 22 app tests (data, formatting, distance, and Auth/Circle/Settings screens with Robolectric). CI runs them before each APK build and uploads a report on failure.

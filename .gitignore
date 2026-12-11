@@ -19,3 +19,6 @@ app/google-services.json
 .signing/
 # Public repo signing key (committed on purpose)
 !signing/repo-signing.jks
+
+# Firebase emulator logs
+*-debug.log

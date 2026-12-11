@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.7` (versionCode 7). Tag `v1.0.0-alpha.7` (made by CI). Pre-release.
+- `1.0.0-alpha.8` (versionCode 8). Tag `v1.0.0-alpha.8` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.7` (tighter Firestore rules).
 - Earlier: `v1.0.0-alpha.6` (Android Auto, tablet, fixed key).
 - Earlier: `v1.0.0-alpha.5` (repo key config, but key file was not committed: random key).
 - Earlier: `v1.0.0-alpha.4` (signing support, random key in CI).
@@ -76,8 +77,13 @@
 - No Google account is signed in to the cloud session. The user must run `scripts/firebase-setup.sh` or use the console.
 - App shows friendly errors for: Email/Password off, rules not deployed, no Firestore database.
 
+## Tests
+- App: `./gradlew testDebugUnitTest` (22 tests). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
+- Functions: `cd functions && npm test` (3). Rules: see firebase/rules-test (12).
+- Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).
+
 ## Known limits / next steps
 - Push needs Blaze plan and a deployed function. Not tested end-to-end: no Firebase project exists yet.
 - Live mode: LocationService no longer shows alerts from the Firestore listener (FCM does it). Demo mode still notifies locally.
 - CI ships the debug build type, signed with the fixed key. Release build type (minify on) is not tested.
-- No automated tests yet.
