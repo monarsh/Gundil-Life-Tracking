@@ -106,7 +106,19 @@ cmd_install() {
   if [ "$DRY" = 0 ] && $FB projects:list --json | grep -q "\"projectId\": \"$P\""; then
     say "Project $P exists"
   else
-    say "Create project $P"; fb projects:create "$P" --display-name "Gundil Life Tracking"
+    say "Create project $P"
+    if ! fb projects:create "$P" --display-name "Gundil Life Tracking"; then
+      # The Google Cloud project may exist without Firebase (earlier half-done run): add Firebase to it.
+      say "Add Firebase to existing Google Cloud project $P"
+      if ! fb projects:addfirebase "$P"; then
+        warn "Could not add Firebase to $P. Usual cause: Firebase terms not accepted yet."
+        warn "1. Open https://console.firebase.google.com and accept the terms."
+        warn "2. Click 'Create a project' > 'Add Firebase to Google Cloud project' > choose $P."
+        warn "3. Run again: $0 install $P"
+        warn "Details: firebase-debug.log"
+        exit 1
+      fi
+    fi
   fi
   run sh -c "printf '{\n  \"projects\": {\n    \"default\": \"%s\"\n  }\n}\n' '$P' > .firebaserc"
   run sh -c "printf 'region=%s\n' '$LOCATION' > $STATE"

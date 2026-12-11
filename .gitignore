@@ -25,3 +25,4 @@ app/google-services.json
 
 # Firebase script local state
 .gundil-firebase
+firebase-debug.log

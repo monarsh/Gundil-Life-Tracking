@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.11` (versionCode 11). Tag `v1.0.0-alpha.11` (made by CI). Pre-release.
+- `1.0.0-alpha.12` (versionCode 12). Tag `v1.0.0-alpha.12` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.11` (script tool checks, headless login).
 - Earlier: `v1.0.0-alpha.10` (backend script).
 - Earlier: `v1.0.0-alpha.9` (chat, check-in, driving report, dark map).
 - Earlier: `v1.0.0-alpha.8` (app tests in CI).
@@ -71,6 +72,8 @@
 - `firebase.json` points Firebase CLI to rules, indexes and functions.
 - `scripts/firebase.sh`: Firebase backend manager, run on user's computer. Commands `install`, `deploy`, `reset`, `uninstall`, `status`. Options `--project`, `--dry-run`, `--yes`. `reset`/`uninstall` need the typed project ID. Region saved in `.gundil-firebase` (gitignored). `uninstall` deploys `firebase/firestore.deny.rules`. Env `FB` overrides the Firebase CLI command (used for tests with a fake CLI). Checks: project ID format, node/npm/npx (Node 20+), java for rules tests. Uses `login --no-localhost` over SSH or without a desktop.
 - User machine: Debian 13 (trixie), over SSH likely. First run failed: no Node.js and project ID `1010` (invalid). Fixed in alpha.11.
+- Second run: login OK; `projects:create gundil-life-1` made the Google Cloud project but failed to add Firebase. alpha.12: on create failure the script runs `projects:addfirebase`, else prints console steps (accept Firebase terms, "Add Firebase to Google Cloud project").
+- Open question to user: add local alert notifications when the project stays on the free Spark plan (no Cloud Functions, so no push)? Not answered yet.
 - `scripts/firebase-setup.sh`: old name, forwards to `firebase.sh install`.
 - `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
 - `.github/workflows/firebase-deploy.yml`: tests functions; deploys rules + functions when `firebase/**`, `functions/**` or `firebase.json` change. Needs secrets `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`. Deploy skips if missing. Optional repo variable `FUNCTION_REGION`.

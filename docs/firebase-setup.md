@@ -31,6 +31,8 @@ Options for every command:
 - `project-id`: globally unique. 6-30 characters. Starts with a lowercase letter. Then lowercase letters, digits or `-`. Does not end with `-`. Example: `gundil-life-1010`. The script rejects other IDs.
 - `location`: Firestore and functions region. Default `asia-southeast1` (Singapore). Saved in `.gundil-firebase`.
 
+If `install` says "Failed to add Firebase": open https://console.firebase.google.com once, accept the terms, then run `install` again. The script adds Firebase to the project that already exists.
+
 After `install`, turn on Email/Password sign-in in the console. The script prints the link.
 
 ## Option B: console
