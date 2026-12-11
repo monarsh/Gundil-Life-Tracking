@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.18` (versionCode 18). Tag `v1.0.0-alpha.18` (made by CI). Pre-release.
+- `1.0.0-alpha.19` (versionCode 19). Tag `v1.0.0-alpha.19` (made by CI). Pre-release.
+- alpha.19: Smart Life (Tuya) automation. See section "Smart Life (alpha.19)".
+- Earlier: `v1.0.0-alpha.18` (emergency number empty).
 - Earlier: `v1.0.0-alpha.17` (self update).
 - Emergency number: empty by default (user request: no 999). Empty: SOS dialog hides "SOS + call" and points to Settings. A value the user saved earlier stays.
 - Earlier: `v1.0.0-alpha.16` (members-after-join and indoor location fixes).
@@ -112,8 +114,18 @@
 - Android always shows its install confirm screen for sideloaded apps; silent update is not possible. Same signing key (repo key) is required, so this works from alpha.6+ installs.
 - Release must keep the APK as a release asset (CI does this).
 
+## Smart Life (alpha.19)
+- User request: when a set circle member arrives at a set place, open the autogate or other Smart Life switches.
+- `smarthome/TuyaClient.kt`: Tuya Cloud OpenAPI over HttpURLConnection. Token `GET /v1.0/token?grant_type=1`; device `GET /v1.0/devices/{id}` (owner_id = home id); `GET /v1.0/homes/{home}/devices`; scenes `GET /v1.1/homes/{home}/scenes`; run `POST /v1.0/homes/{home}/scenes/{id}/trigger`; command `POST /v1.0/devices/{id}/commands`; switch codes `GET /v1.0/devices/{id}/functions`. Data centers in `TuyaRegion` (Singapore default).
+- `smarthome/TuyaSign.kt`: HMAC-SHA256 signing (new style with nonce and string-to-sign). Tested against Python vectors.
+- `smarthome/SmartRule.kt`: rule = circle + place + members (empty = anyone) + ARRIVE/LEAVE + action (SCENE or SWITCH code on/off) + ask flag. `RuleMatcher`: same place by `Alert.placeId` (new field, set by GeofenceReceiver), or by message text for older app versions; max alert age 3 min; cooldown 5 min.
+- `smarthome/SmartHomeStore.kt`: SharedPreferences `gundil_smarthome`: keys, home cache, rules, last run, log (20). Local only.
+- `smarthome/SmartHome.kt`: `LocationService.watchCircles` calls `onAlerts` for each circle feed (own alerts too). Runs action on IO, posts result notification and log. Ask mode: notification with Run button -> `SmartActionReceiver`.
+- UI: Settings > "Smart Life automation" -> route `smarthome` (`ui/screens/SmartHomeScreen.kt`): connect form, rules list (enable, Test now, Delete), Add rule dialog, recent runs.
+- User guide: `docs/smart-life.md`. Not tested with a real Tuya account (no keys in this session). Endpoints openapi-sg.iotbing.com and openapi.tuyaeu.com answer (checked with curl).
+
 ## Tests
-- App: `./gradlew testDebugUnitTest` (44 tests, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (61 tests, incl. TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).

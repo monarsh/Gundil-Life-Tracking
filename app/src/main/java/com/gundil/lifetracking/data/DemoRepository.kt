@@ -155,8 +155,8 @@ class DemoRepository : Repository {
         members.update { all -> all.mapValues { (_, l) -> l.map { if (it.uid == "me") it.copy(sharing = enabled) else it } } }
     }
 
-    override suspend fun postAlert(type: AlertType, message: String, lat: Double?, lng: Double?) {
-        val a = Alert(UUID.randomUUID().toString(), type.name, message, "me", me().name, System.currentTimeMillis(), lat, lng)
+    override suspend fun postAlert(type: AlertType, message: String, lat: Double?, lng: Double?, placeId: String?) {
+        val a = Alert(UUID.randomUUID().toString(), type.name, message, "me", me().name, System.currentTimeMillis(), lat, lng, placeId)
         alerts.update { all -> all.mapValues { (_, l) -> l + a } }
     }
 

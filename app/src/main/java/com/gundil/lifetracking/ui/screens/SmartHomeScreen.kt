@@ -1,0 +1,271 @@
+package com.gundil.lifetracking.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.gundil.lifetracking.data.AlertType
+import com.gundil.lifetracking.smarthome.ActionKind
+import com.gundil.lifetracking.smarthome.SmartAction
+import com.gundil.lifetracking.smarthome.SmartHome
+import com.gundil.lifetracking.smarthome.SmartHomeStore
+import com.gundil.lifetracking.smarthome.SmartRule
+import com.gundil.lifetracking.smarthome.TuyaConfig
+import com.gundil.lifetracking.smarthome.TuyaRegion
+import com.gundil.lifetracking.ui.MainViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+/** Smart Life (Tuya) link: open a gate or turn on switches when a member arrives at a place. */
+@Composable
+fun SmartHomeScreen(vm: MainViewModel) {
+    val context = LocalContext.current
+    val store = remember { SmartHomeStore(context) }
+    val scope = rememberCoroutineScope()
+    var config by remember { mutableStateOf(store.config) }
+    var rules by remember { mutableStateOf(store.rules) }
+    var log by remember { mutableStateOf(store.log) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    fun saveRules(r: List<SmartRule>) { store.rules = r; rules = r }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Smart Life", style = MaterialTheme.typography.titleMedium)
+        Text("Open an autogate or turn on switches when a circle member arrives at a place. " +
+            "Rules run on this phone only. Set them up on one phone only, or the gate gets two commands.",
+            style = MaterialTheme.typography.bodySmall)
+
+        val cfg = config
+        if (cfg == null) {
+            ConnectForm(busy) { region, id, secret, deviceId ->
+                busy = true; status = null
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) { runCatching { TuyaConfig(region, id, secret, "").client().loadHome(deviceId) } }
+                    r.onSuccess { home ->
+                        val c = TuyaConfig(region, id, secret, home.homeId)
+                        store.config = c; store.devices = home.devices; store.scenes = home.scenes
+                        config = c
+                        status = "Connected: ${home.devices.size} devices, ${home.scenes.size} Tap-to-Run scenes"
+                    }.onFailure { status = "Not connected: ${it.message}" }
+                    busy = false
+                }
+            }
+        } else {
+            Text("Connected · ${cfg.region.label} · ${store.devices.size} devices · ${store.scenes.size} scenes",
+                style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !busy, onClick = {
+                    busy = true; status = null
+                    scope.launch {
+                        val anyDevice = store.devices.firstOrNull()?.id.orEmpty()
+                        withContext(Dispatchers.IO) { runCatching { cfg.client().loadHome(anyDevice) } }
+                            .onSuccess { store.devices = it.devices; store.scenes = it.scenes; status = "Refreshed" }
+                            .onFailure { status = "Refresh failed: ${it.message}" }
+                        busy = false
+                    }
+                }) { Text("Refresh devices") }
+                OutlinedButton(onClick = { store.config = null; config = null; status = null }) { Text("Disconnect") }
+            }
+        }
+        status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+
+        HorizontalDivider()
+        Text("Rules", style = MaterialTheme.typography.titleMedium)
+        if (rules.isEmpty()) Text("No rules yet.", style = MaterialTheme.typography.bodySmall)
+        rules.forEach { rule ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(rule.summary, style = MaterialTheme.typography.titleSmall)
+                            Text(rule.action.label, style = MaterialTheme.typography.bodySmall)
+                            Text(if (rule.ask) "Asks first with a notification" else "Runs automatically", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(rule.enabled, { on -> saveRules(rules.map { if (it.id == rule.id) it.copy(enabled = on) else it }) })
+                    }
+                    Row {
+                        TextButton(enabled = config != null, onClick = {
+                            scope.launch {
+                                SmartHome.run(context, rule, "Test from Settings")
+                                log = store.log
+                            }
+                        }) { Text("Test now") }
+                        TextButton(onClick = { saveRules(rules.filterNot { it.id == rule.id }) }) { Text("Delete") }
+                    }
+                }
+            }
+        }
+        Button(onClick = { adding = true }, enabled = config != null) { Text("Add rule") }
+        if (config == null) Text("Connect Smart Life first.", style = MaterialTheme.typography.bodySmall)
+
+        if (log.isNotEmpty()) {
+            HorizontalDivider()
+            Text("Recent runs", style = MaterialTheme.typography.titleMedium)
+            log.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+
+    if (adding) AddRuleDialog(vm, store, onDismiss = { adding = false }) { rule ->
+        saveRules(rules + rule); adding = false
+    }
+}
+
+@Composable
+private fun ConnectForm(busy: Boolean, onConnect: (TuyaRegion, String, String, String) -> Unit) {
+    var region by remember { mutableStateOf(TuyaRegion.SINGAPORE) }
+    var id by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
+    var device by remember { mutableStateOf("") }
+    Text("1. On iot.tuya.com, create a Cloud project (Smart Home). Pick the data center of your Smart Life account.\n" +
+        "2. In the project: Devices > Link App Account > scan the QR code with the Smart Life app.\n" +
+        "3. Copy the Access ID and Access Secret from the project Overview.\n" +
+        "4. Device ID: Smart Life app > any device > edit (pencil) > Device Information > Virtual ID.",
+        style = MaterialTheme.typography.bodySmall)
+    Picker("Data center", TuyaRegion.entries, region, { it.label }) { region = it }
+    OutlinedTextField(id, { id = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Access ID") }, singleLine = true)
+    OutlinedTextField(secret, { secret = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Access Secret") }, singleLine = true,
+        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+    OutlinedTextField(device, { device = it.trim() }, Modifier.fillMaxWidth(), label = { Text("Device ID of any device in your home") }, singleLine = true)
+    Button(onClick = { onConnect(region, id, secret, device) }, enabled = !busy && id.isNotBlank() && secret.isNotBlank() && device.isNotBlank()) {
+        Text(if (busy) "Connecting…" else "Connect")
+    }
+}
+
+@Composable
+private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: () -> Unit, onSave: (SmartRule) -> Unit) {
+    val circle by vm.circle.collectAsState()
+    val places by vm.places.collectAsState()
+    val members by vm.members.collectAsState()
+    val devices = remember { store.devices }
+    val scenes = remember { store.scenes }
+    var placeId by remember { mutableStateOf(places.firstOrNull()?.id) }
+    var trigger by remember { mutableStateOf(AlertType.ARRIVE) }
+    var who by remember { mutableStateOf(setOf<String>()) }
+    var kind by remember { mutableStateOf(if (scenes.isNotEmpty()) ActionKind.SCENE else ActionKind.SWITCH) }
+    var sceneId by remember { mutableStateOf(scenes.firstOrNull()?.id) }
+    var deviceId by remember { mutableStateOf(devices.firstOrNull()?.id) }
+    var code by remember { mutableStateOf("switch_1") }
+    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var on by remember { mutableStateOf(true) }
+    var ask by remember { mutableStateOf(false) }
+
+    LaunchedEffect(deviceId, kind) {
+        codes = emptyList()
+        val d = deviceId ?: return@LaunchedEffect
+        val cfg = store.config ?: return@LaunchedEffect
+        if (kind != ActionKind.SWITCH) return@LaunchedEffect
+        codes = withContext(Dispatchers.IO) { runCatching { cfg.client().switchCodes(d) }.getOrDefault(emptyList()) }
+        if (codes.isNotEmpty() && code !in codes) code = codes.first()
+    }
+
+    val place = places.firstOrNull { it.id == placeId }
+    val action = when (kind) {
+        ActionKind.SCENE -> scenes.firstOrNull { it.id == sceneId }?.let { SmartAction(ActionKind.SCENE, it.id, it.name) }
+        ActionKind.SWITCH -> devices.firstOrNull { it.id == deviceId }?.let { SmartAction(ActionKind.SWITCH, it.id, it.name, code.trim(), on) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New Smart Life rule") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (places.isEmpty()) Text("Add a place in the Places tab first.", color = MaterialTheme.colorScheme.error)
+                Text("Circle: ${circle?.name.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(trigger == AlertType.ARRIVE, { trigger = AlertType.ARRIVE }, { Text("Arrives") })
+                    FilterChip(trigger == AlertType.LEAVE, { trigger = AlertType.LEAVE }, { Text("Leaves") })
+                }
+                Picker("Place", places, place, { it.name }) { placeId = it.id }
+                Text("Who (none selected = anyone)", style = MaterialTheme.typography.labelLarge)
+                members.forEach { m ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(m.uid in who, { c -> who = if (c) who + m.uid else who - m.uid })
+                        Text(m.name)
+                    }
+                }
+                Text("Then", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(kind == ActionKind.SCENE, { kind = ActionKind.SCENE }, { Text("Run scene") })
+                    FilterChip(kind == ActionKind.SWITCH, { kind = ActionKind.SWITCH }, { Text("Switch") })
+                }
+                if (kind == ActionKind.SCENE) {
+                    if (scenes.isEmpty()) Text("No Tap-to-Run scenes. Make one in the Smart Life app, then Refresh devices.",
+                        style = MaterialTheme.typography.bodySmall)
+                    else Picker("Scene", scenes, scenes.firstOrNull { it.id == sceneId }, { it.name }) { sceneId = it.id }
+                    Text("Best for an autogate: make a Tap-to-Run scene \"Open gate\" in Smart Life.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Picker("Device", devices, devices.firstOrNull { it.id == deviceId }, { it.name + if (it.online) "" else " (offline)" }) { deviceId = it.id }
+                    if (codes.isNotEmpty()) Picker("Switch", codes, code, { it }) { code = it }
+                    else OutlinedTextField(code, { code = it }, label = { Text("Switch code") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(on, { on = true }, { Text("Turn on") })
+                        FilterChip(!on, { on = false }, { Text("Turn off") })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(ask, { ask = it })
+                    Text("Ask first (notification with Run button)")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = place != null && action != null && circle != null, onClick = {
+                val c = circle ?: return@TextButton
+                val p = place ?: return@TextButton
+                val a = action ?: return@TextButton
+                onSave(SmartRule(UUID.randomUUID().toString(), c.id, p.id, p.name, who,
+                    members.filter { it.uid in who }.map { it.name }, trigger, a, ask))
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun <T> Picker(label: String, options: List<T>, selected: T?, name: (T) -> String, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }, enabled = options.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+            Text("$label: ${selected?.let(name) ?: "choose"}")
+        }
+        DropdownMenu(open, { open = false }) {
+            options.forEach { o -> DropdownMenuItem(text = { Text(name(o)) }, onClick = { onSelect(o); open = false }) }
+        }
+    }
+}

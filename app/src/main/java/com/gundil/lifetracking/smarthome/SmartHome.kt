@@ -1,0 +1,91 @@
+package com.gundil.lifetracking.smarthome
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.gundil.lifetracking.R
+import com.gundil.lifetracking.data.Alert
+import com.gundil.lifetracking.location.Notifications
+import com.gundil.lifetracking.location.SeenIds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Runs Smart Life rules when circle alerts arrive. LocationService calls [onAlerts] with every
+ * alert list it sees, so this works on the free plan with the app in the background.
+ */
+object SmartHome {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val seen = SeenIds()
+    private val lock = Mutex()
+    private var client: Pair<TuyaConfig, TuyaClient>? = null
+
+    fun onAlerts(context: Context, circleId: String, alerts: List<Alert>) {
+        val store = SmartHomeStore(context)
+        if (store.config == null) return
+        val rules = store.rules.filter { it.enabled && it.circleId == circleId }
+        if (rules.isEmpty()) return
+        val now = System.currentTimeMillis()
+        alerts.forEach { alert ->
+            rules.forEach { rule ->
+                if (RuleMatcher.matches(rule, circleId, alert, now, store.lastRunAt(rule.id)) && seen.firstTime("${rule.id}/${alert.id}")) {
+                    store.markRun(rule.id, now)
+                    val why = alert.message
+                    if (rule.ask) askFirst(context, rule, why) else scope.launch { run(context, rule, why) }
+                }
+            }
+        }
+    }
+
+    /** Runs [rule]'s action now and shows the result. Used by rules, the Run button and Test. */
+    suspend fun run(context: Context, rule: SmartRule, why: String): Result<Unit> = lock.withLock {
+        val store = SmartHomeStore(context.applicationContext)
+        val result = runCatching {
+            val cfg = store.config ?: error("Smart Life is not connected")
+            val c = client?.takeIf { it.first == cfg }?.second ?: cfg.client().also { client = cfg to it }
+            when (rule.action.kind) {
+                ActionKind.SCENE -> c.runScene(cfg.homeId, rule.action.targetId)
+                ActionKind.SWITCH -> c.sendCommand(rule.action.targetId, rule.action.code, rule.action.value)
+            }
+        }
+        val time = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
+        val line = result.fold({ "$time ✓ ${rule.action.label} · $why" }, { "$time ✗ ${rule.action.label} · ${it.message}" })
+        store.log = listOf(line) + store.log
+        Notifications.show(context, rule.id.hashCode(), if (result.isSuccess) "Smart Life: done" else "Smart Life: failed",
+            if (result.isSuccess) "${rule.action.label}. $why" else "${rule.action.label}: ${result.exceptionOrNull()?.message}")
+        result
+    }
+
+    private fun askFirst(context: Context, rule: SmartRule, why: String) {
+        val intent = Intent(context, SmartActionReceiver::class.java)
+            .putExtra(SmartActionReceiver.EXTRA_RULE, rule.id).putExtra(SmartActionReceiver.EXTRA_WHY, why)
+        val pi = PendingIntent.getBroadcast(context, rule.id.hashCode(), intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(context, Notifications.CHANNEL_SOS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(why)
+            .setContentText(rule.action.label + "?")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .addAction(0, "Run", pi)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setTimeoutAfter(RuleMatcher.COOLDOWN_MS)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(rule.id.hashCode(), n) }
+    }
+
+    /** Called by the notification's Run button. */
+    fun runById(context: Context, ruleId: String, why: String, done: () -> Unit) {
+        val rule = SmartHomeStore(context).rules.firstOrNull { it.id == ruleId } ?: return done()
+        scope.launch { try { run(context, rule, why) } finally { done() } }
+    }
+}

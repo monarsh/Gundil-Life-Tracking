@@ -42,7 +42,7 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.delay
 
 @Composable
-fun SettingsScreen(vm: MainViewModel) {
+fun SettingsScreen(vm: MainViewModel, onSmartHome: () -> Unit = {}) {
     val user by vm.user.collectAsState()
     val sharing by vm.sharing.collectAsState()
     val emergency by vm.emergencyNumber.collectAsState()
@@ -78,6 +78,11 @@ fun SettingsScreen(vm: MainViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
         Text("Optional. Empty: SOS only alerts your circle. Set a family member or your local emergency number.",
             style = MaterialTheme.typography.bodySmall)
+
+        HorizontalDivider()
+        Text("Smart Life", style = MaterialTheme.typography.titleMedium)
+        Text("Open an autogate or turn on switches when someone arrives at a place.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onSmartHome) { Text("Smart Life automation") }
 
         HorizontalDivider()
         Text(if (vm.repo.isDemo) "Mode: Demo (offline, simulated circle)" else "Mode: Live (Firebase)", style = MaterialTheme.typography.bodySmall)

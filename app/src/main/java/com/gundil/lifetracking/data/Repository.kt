@@ -27,7 +27,7 @@ interface Repository {
 
     suspend fun publishLocation(location: MyLocation)
     suspend fun setSharing(enabled: Boolean)
-    suspend fun postAlert(type: AlertType, message: String, lat: Double? = null, lng: Double? = null)
+    suspend fun postAlert(type: AlertType, message: String, lat: Double? = null, lng: Double? = null, placeId: String? = null)
 
     /** Last 24 h of [uid]'s positions, readable only by members of [circleId]. */
     fun messages(circleId: String): Flow<List<ChatMessage>>

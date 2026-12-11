@@ -54,6 +54,7 @@ import com.gundil.lifetracking.ui.screens.CircleScreen
 import com.gundil.lifetracking.ui.screens.MapScreen
 import com.gundil.lifetracking.ui.screens.PlacesScreen
 import com.gundil.lifetracking.ui.screens.SettingsScreen
+import com.gundil.lifetracking.ui.screens.SmartHomeScreen
 import com.gundil.lifetracking.ui.theme.GundilTheme
 
 class MainActivity : ComponentActivity() {
@@ -111,6 +112,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 private const val SETTINGS_ROUTE = "settings"
+private const val SMART_HOME_ROUTE = "smarthome"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,9 +130,9 @@ private fun MainNav(vm: MainViewModel) {
     Scaffold(
         topBar = {
             if (current != Tab.MAP.route) TopAppBar(
-                title = { Text(Tab.entries.firstOrNull { it.route == current }?.label ?: "Settings") },
+                title = { Text(Tab.entries.firstOrNull { it.route == current }?.label ?: if (current == SMART_HOME_ROUTE) "Smart Life" else "Settings") },
                 actions = {
-                    if (current != SETTINGS_ROUTE) IconButton(onClick = { go(SETTINGS_ROUTE) }) { Icon(Icons.Filled.Settings, "Settings") }
+                    if (current != SETTINGS_ROUTE && current != SMART_HOME_ROUTE) IconButton(onClick = { go(SETTINGS_ROUTE) }) { Icon(Icons.Filled.Settings, "Settings") }
                 },
             )
         },
@@ -156,7 +158,8 @@ private fun MainNav(vm: MainViewModel) {
             composable(Tab.ALERTS.route) { AlertsScreen(vm, mapController) { go(Tab.MAP.route) } }
             composable(Tab.CIRCLE.route) { CircleScreen(vm) }
             composable(Tab.CHAT.route) { ChatScreen(vm) }
-            composable(SETTINGS_ROUTE) { SettingsScreen(vm) }
+            composable(SETTINGS_ROUTE) { SettingsScreen(vm) { nav.navigate(SMART_HOME_ROUTE) } }
+            composable(SMART_HOME_ROUTE) { SmartHomeScreen(vm) }
         }
         }
     }

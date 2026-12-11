@@ -1,0 +1,125 @@
+package com.gundil.lifetracking.smarthome
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+
+/** One Tuya data center. The Smart Life account and the cloud project must use the same one. */
+enum class TuyaRegion(val label: String, val baseUrl: String) {
+    SINGAPORE("Singapore", "https://openapi-sg.iotbing.com"),
+    CENTRAL_EUROPE("Central Europe", "https://openapi.tuyaeu.com"),
+    WESTERN_EUROPE("Western Europe", "https://openapi-weaz.tuyaeu.com"),
+    WESTERN_AMERICA("Western America", "https://openapi.tuyaus.com"),
+    EASTERN_AMERICA("Eastern America", "https://openapi-ueaz.tuyaus.com"),
+    INDIA("India", "https://openapi.tuyain.com"),
+    CHINA("China", "https://openapi.tuyacn.com"),
+}
+
+class TuyaException(val code: Int, message: String) : Exception(message)
+
+data class TuyaDevice(val id: String, val name: String, val online: Boolean)
+data class TuyaScene(val id: String, val name: String)
+data class TuyaHome(val homeId: String, val devices: List<TuyaDevice>, val scenes: List<TuyaScene>)
+
+/**
+ * Small Tuya Cloud OpenAPI client. It runs on this phone only: the Access ID and Secret stay in
+ * the app's private storage and go only to the Tuya server. Calls block: use a background thread.
+ */
+class TuyaClient(
+    private val baseUrl: String,
+    private val clientId: String,
+    private val secret: String,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private var token: String? = null
+    private var tokenExpiresAt = 0L
+
+    private fun accessToken(): String {
+        token?.let { if (now() < tokenExpiresAt - 60_000) return it }
+        val r = call("GET", "/v1.0/token?grant_type=1", null, withToken = false) as JSONObject
+        token = r.getString("access_token")
+        tokenExpiresAt = now() + r.optLong("expire_time", 3600) * 1000
+        return token!!
+    }
+
+    private fun call(method: String, path: String, body: JSONObject?, withToken: Boolean = true): Any? {
+        val bodyText = body?.toString() ?: ""
+        val tok = if (withToken) accessToken() else ""
+        val t = now().toString()
+        val nonce = UUID.randomUUID().toString()
+        val conn = URL(baseUrl + path).openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = method
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("client_id", clientId)
+            conn.setRequestProperty("t", t)
+            conn.setRequestProperty("nonce", nonce)
+            conn.setRequestProperty("sign_method", "HMAC-SHA256")
+            conn.setRequestProperty("sign", TuyaSign.sign(clientId, secret, tok, t, nonce, method, path, bodyText))
+            if (withToken) conn.setRequestProperty("access_token", tok)
+            if (body != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.outputStream.use { it.write(bodyText.toByteArray()) }
+            }
+            val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = runCatching { JSONObject(text) }.getOrElse { throw TuyaException(conn.responseCode, "HTTP ${conn.responseCode}") }
+            if (!json.optBoolean("success")) {
+                val code = json.optInt("code")
+                if (code == 1010 || code == 1011) token = null // token expired or invalid: get a new one next time
+                throw TuyaException(code, explain(code, json.optString("msg")))
+            }
+            return json.opt("result")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Checks the keys and reads the home of [deviceId]: its devices and Tap-to-Run scenes. */
+    fun loadHome(deviceId: String): TuyaHome {
+        val dev = call("GET", "/v1.0/devices/${deviceId.trim()}", null) as JSONObject
+        val homeId = dev.optString("owner_id").ifBlank { throw TuyaException(0, "Device has no home") }
+        val devices = (call("GET", "/v1.0/homes/$homeId/devices", null) as? JSONArray).orEmpty().map {
+            TuyaDevice(it.getString("id"), it.optString("name", it.getString("id")), it.optBoolean("online"))
+        }
+        val scenes = runCatching { call("GET", "/v1.1/homes/$homeId/scenes", null) as? JSONArray }.getOrNull().orEmpty().map {
+            TuyaScene(it.getString("scene_id"), it.optString("name", it.getString("scene_id")))
+        }
+        return TuyaHome(homeId, devices.sortedBy { it.name.lowercase() }, scenes.sortedBy { it.name.lowercase() })
+    }
+
+    /** Runs a Tap-to-Run scene from the Smart Life app. */
+    fun runScene(homeId: String, sceneId: String) {
+        call("POST", "/v1.0/homes/$homeId/scenes/$sceneId/trigger", JSONObject())
+    }
+
+    /** Sends one command, for example switch_1 = true. */
+    fun sendCommand(deviceId: String, code: String, value: Any) {
+        val cmd = JSONObject().put("code", code).put("value", value)
+        call("POST", "/v1.0/devices/$deviceId/commands", JSONObject().put("commands", JSONArray().put(cmd)))
+    }
+
+    /** Switch codes the device accepts (boolean functions such as switch_1). */
+    fun switchCodes(deviceId: String): List<String> {
+        val r = call("GET", "/v1.0/devices/$deviceId/functions", null) as? JSONObject ?: return emptyList()
+        return r.optJSONArray("functions").orEmpty().filter { it.optString("type").equals("Boolean", true) }.map { it.getString("code") }
+    }
+
+    private fun JSONArray?.orEmpty(): List<JSONObject> =
+        if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+
+    companion object {
+        fun explain(code: Int, msg: String): String = when (code) {
+            1004 -> "Wrong Access Secret (sign invalid)"
+            2009 -> "Wrong Access ID"
+            1106 -> "No permission. Link your Smart Life account to the cloud project, and check the data center."
+            2001 -> "Device is offline"
+            2008 -> "Command not supported by this device"
+            else -> "Tuya error $code: $msg"
+        }
+    }
+}

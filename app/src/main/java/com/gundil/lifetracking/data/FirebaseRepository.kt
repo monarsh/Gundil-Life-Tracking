@@ -206,9 +206,9 @@ class FirebaseRepository : Repository {
         }
     }
 
-    override suspend fun postAlert(type: AlertType, message: String, lat: Double?, lng: Double?) {
+    override suspend fun postAlert(type: AlertType, message: String, lat: Double?, lng: Double?, placeId: String?) {
         val me = currentUser.value ?: return
-        val alert = Alert("", type.name, message, me.uid, me.name, System.currentTimeMillis(), lat, lng)
+        val alert = Alert("", type.name, message, me.uid, me.name, System.currentTimeMillis(), lat, lng, placeId)
         circleIds().forEach {
             db.collection("circles").document(it).collection("alerts").add(alert).await()
         }

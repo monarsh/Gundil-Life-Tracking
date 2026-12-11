@@ -49,6 +49,8 @@ data class Alert(
     val createdAt: Long = 0L,
     val lat: Double? = null,
     val lng: Double? = null,
+    /** Set on ARRIVE and LEAVE alerts: the place that was entered or left. */
+    val placeId: String? = null,
 )
 
 data class LocationPoint(

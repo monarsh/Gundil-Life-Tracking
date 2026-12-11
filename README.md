@@ -67,3 +67,6 @@ scripts/firebase.sh reset                  # delete all data
 scripts/firebase.sh uninstall              # remove backend
 ```
 Add `--dry-run` to see the commands first.
+
+## Smart Life automation
+Open an autogate or turn on Smart Life switches when a member arrives at a place. Settings > Smart Life automation. Guide: `docs/smart-life.md`.

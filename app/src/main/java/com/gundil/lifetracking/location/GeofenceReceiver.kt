@@ -22,9 +22,10 @@ class GeofenceReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 event.triggeringGeofences.orEmpty().forEach { g ->
+                    val placeId = g.requestId.substringBefore('|')
                     val place = g.requestId.substringAfter('|')
                     val msg = if (arrive) "$name arrived at $place" else "$name left $place"
-                    runCatching { repo.postAlert(if (arrive) AlertType.ARRIVE else AlertType.LEAVE, msg) }
+                    runCatching { repo.postAlert(if (arrive) AlertType.ARRIVE else AlertType.LEAVE, msg, placeId = placeId) }
                 }
             } finally {
                 pending.finish()

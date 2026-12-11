@@ -27,6 +27,7 @@ import com.gundil.lifetracking.data.AlertType
 import com.gundil.lifetracking.data.Place
 import com.gundil.lifetracking.data.MyLocation
 import com.gundil.lifetracking.data.ServiceLocator
+import com.gundil.lifetracking.smarthome.SmartHome
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
@@ -129,6 +130,8 @@ class LocationService : LifecycleService() {
                 knownCircleIds = ids
                 val me = repo.currentUser.value?.uid
                 feeds.forEach { f ->
+                    // Smart Life rules see every new alert, also this phone's own arrivals.
+                    SmartHome.onAlerts(this@LocationService, f.circle.id, f.alerts)
                     f.alerts.filter { it.createdAt >= startedAt && it.fromUid != me }.forEach { a ->
                         val sos = a.type == AlertType.SOS.name
                         Notifications.showOnce(this@LocationService, a.id,

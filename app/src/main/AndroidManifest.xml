@@ -86,6 +86,7 @@
         </service>
 
         <receiver android:name=".location.GeofenceReceiver" android:exported="false" />
+        <receiver android:name=".smarthome.SmartActionReceiver" android:exported="false" />
 
         <receiver android:name=".location.BootReceiver" android:exported="true">
             <intent-filter>
