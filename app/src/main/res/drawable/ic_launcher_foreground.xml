@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Location pin -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,24c-11.6,0 -21,9.4 -21,21c0,15.8 21,39 21,39s21,-23.2 21,-39C75,33.4 65.6,24 54,24z" />
+    <!-- Three family dots inside the pin -->
+    <path android:fillColor="#FF7043" android:pathData="M54,38m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path android:fillColor="#00897B" android:pathData="M45,50m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+    <path android:fillColor="#00897B" android:pathData="M63,50m-4.5,0a4.5,4.5 0,1 1,9 0a4.5,4.5 0,1 1,-9 0" />
+</vector>

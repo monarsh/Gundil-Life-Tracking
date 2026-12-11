@@ -1,0 +1,190 @@
+package com.gundil.life360.data
+
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.userProfileChangeRequest
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.tasks.await
+
+/**
+ * Firestore layout:
+ *  users/{uid}                         name, email, sharing
+ *  users/{uid}/history/{id}            lat, lng, time
+ *  circles/{cid}                       name, inviteCode, ownerId, memberIds[]
+ *  circles/{cid}/members/{uid}         Member
+ *  circles/{cid}/places/{pid}          Place
+ *  circles/{cid}/alerts/{aid}          Alert
+ */
+class FirebaseRepository : Repository {
+    private val auth = FirebaseAuth.getInstance()
+    private val db = FirebaseFirestore.getInstance()
+    private val _user = MutableStateFlow(auth.currentUser?.toProfile())
+
+    override val isDemo = false
+    override val currentUser: StateFlow<UserProfile?> = _user
+
+    private var sharing = true
+    private var lastHistoryAt = 0L
+
+    init {
+        auth.addAuthStateListener { _user.value = it.currentUser?.toProfile() }
+    }
+
+    private fun com.google.firebase.auth.FirebaseUser.toProfile() =
+        UserProfile(uid, displayName ?: email?.substringBefore('@') ?: "Me", email ?: "")
+
+    private fun uid() = auth.currentUser?.uid ?: error("Not signed in")
+
+    override suspend fun signIn(email: String, password: String) {
+        auth.signInWithEmailAndPassword(email.trim(), password).await()
+        _user.value = auth.currentUser?.toProfile()
+    }
+
+    override suspend fun signUp(name: String, email: String, password: String) {
+        auth.createUserWithEmailAndPassword(email.trim(), password).await()
+        updateName(name)
+    }
+
+    override suspend fun signOut() {
+        auth.signOut()
+        _user.value = null
+    }
+
+    override suspend fun updateName(name: String) {
+        val user = auth.currentUser ?: return
+        user.updateProfile(userProfileChangeRequest { displayName = name.trim() }).await()
+        db.collection("users").document(user.uid)
+            .set(mapOf("name" to name.trim(), "email" to (user.email ?: "")), SetOptions.merge()).await()
+        circleIds().forEach {
+            db.collection("circles").document(it).collection("members").document(user.uid)
+                .set(mapOf("uid" to user.uid, "name" to name.trim()), SetOptions.merge()).await()
+        }
+        _user.value = user.toProfile().copy(name = name.trim())
+    }
+
+    private suspend fun circleIds(): List<String> =
+        db.collection("circles").whereArrayContains("memberIds", uid()).get().await().documents.map { it.id }
+
+    override fun circles(): Flow<List<Circle>> {
+        val me = auth.currentUser?.uid ?: return emptyFlow()
+        return callbackFlow {
+            val reg = db.collection("circles").whereArrayContains("memberIds", me)
+                .addSnapshotListener { snap, _ ->
+                    trySend(snap?.documents?.mapNotNull { d -> d.toObject(Circle::class.java)?.copy(id = d.id) }.orEmpty())
+                }
+            awaitClose { reg.remove() }
+        }
+    }
+
+    private suspend fun addSelfAsMember(circleId: String) {
+        val me = currentUser.value ?: return
+        db.collection("circles").document(circleId).collection("members").document(me.uid)
+            .set(mapOf("uid" to me.uid, "name" to me.name, "sharing" to sharing), SetOptions.merge()).await()
+    }
+
+    override suspend fun createCircle(name: String): Circle {
+        val ref = db.collection("circles").document()
+        val circle = Circle(ref.id, name.trim(), InviteCodes.generate(), uid(), listOf(uid()))
+        ref.set(circle.copy(id = "")).await()
+        addSelfAsMember(ref.id)
+        return circle
+    }
+
+    override suspend fun joinCircle(inviteCode: String): Circle {
+        val code = InviteCodes.normalize(inviteCode)
+        val doc = db.collection("circles").whereEqualTo("inviteCode", code).limit(1).get().await()
+            .documents.firstOrNull() ?: error("No circle found for code $code")
+        doc.reference.update("memberIds", FieldValue.arrayUnion(uid())).await()
+        addSelfAsMember(doc.id)
+        return doc.toObject(Circle::class.java)!!.copy(id = doc.id)
+    }
+
+    override suspend fun leaveCircle(circleId: String) {
+        val ref = db.collection("circles").document(circleId)
+        ref.collection("members").document(uid()).delete().await()
+        ref.update("memberIds", FieldValue.arrayRemove(uid())).await()
+    }
+
+    private inline fun <reified T : Any> collectionFlow(
+        circleId: String, name: String, crossinline map: (T, String) -> T, orderBy: String? = null,
+    ): Flow<List<T>> = callbackFlow {
+        var q: Query = db.collection("circles").document(circleId).collection(name)
+        if (orderBy != null) q = q.orderBy(orderBy, Query.Direction.DESCENDING).limit(100)
+        val reg = q.addSnapshotListener { snap, _ ->
+            trySend(snap?.documents?.mapNotNull { d -> d.toObject(T::class.java)?.let { map(it, d.id) } }.orEmpty())
+        }
+        awaitClose { reg.remove() }
+    }
+
+    override fun members(circleId: String) = collectionFlow<Member>(circleId, "members", { m, id -> m.copy(uid = id) })
+    override fun places(circleId: String) = collectionFlow<Place>(circleId, "places", { p, id -> p.copy(id = id) })
+    override fun alerts(circleId: String) = collectionFlow<Alert>(circleId, "alerts", { a, id -> a.copy(id = id) }, "createdAt")
+
+    override suspend fun addPlace(circleId: String, place: Place) {
+        db.collection("circles").document(circleId).collection("places").add(place.copy(id = "")).await()
+    }
+
+    override suspend fun removePlace(circleId: String, placeId: String) {
+        db.collection("circles").document(circleId).collection("places").document(placeId).delete().await()
+    }
+
+    override suspend fun publishLocation(location: MyLocation) {
+        val me = currentUser.value ?: return
+        if (!sharing) return
+        val now = System.currentTimeMillis()
+        val data = mapOf(
+            "uid" to me.uid, "name" to me.name, "lat" to location.lat, "lng" to location.lng,
+            "accuracy" to location.accuracy, "speedMps" to location.speedMps, "battery" to location.battery,
+            "charging" to location.charging, "sharing" to true, "updatedAt" to now,
+        )
+        circleIds().forEach {
+            db.collection("circles").document(it).collection("members").document(me.uid).set(data, SetOptions.merge())
+        }
+        if (now - lastHistoryAt > 5 * 60_000) {
+            lastHistoryAt = now
+            db.collection("users").document(me.uid).collection("history")
+                .add(LocationPoint(location.lat, location.lng, now))
+        }
+    }
+
+    override suspend fun setSharing(enabled: Boolean) {
+        sharing = enabled
+        val me = uid()
+        circleIds().forEach {
+            db.collection("circles").document(it).collection("members").document(me)
+                .set(mapOf("sharing" to enabled), SetOptions.merge()).await()
+        }
+    }
+
+    override suspend fun postAlert(type: AlertType, message: String, lat: Double?, lng: Double?) {
+        val me = currentUser.value ?: return
+        val alert = Alert("", type.name, message, me.uid, me.name, System.currentTimeMillis(), lat, lng)
+        circleIds().forEach {
+            db.collection("circles").document(it).collection("alerts").add(alert).await()
+        }
+    }
+
+    override fun history(uid: String): Flow<List<LocationPoint>> = callbackFlow {
+        val since = System.currentTimeMillis() - 24 * 3600_000L
+        val reg = db.collection("users").document(uid).collection("history")
+            .whereGreaterThan("time", since).orderBy("time")
+            .addSnapshotListener { snap, _ ->
+                trySend(snap?.documents?.mapNotNull { it.toObject(LocationPoint::class.java) }.orEmpty())
+            }
+        awaitClose { reg.remove() }
+    }
+}
+
+object InviteCodes {
+    private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    fun generate(): String = (1..6).map { ALPHABET.random() }.joinToString("")
+    fun normalize(code: String) = code.uppercase().filter { it.isLetterOrDigit() }
+}

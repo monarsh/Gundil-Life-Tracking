@@ -1,0 +1,33 @@
+package com.gundil.life360.data
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Backend contract. Implemented by [FirebaseRepository] (live) and [DemoRepository] (offline). */
+interface Repository {
+    val isDemo: Boolean
+    val currentUser: StateFlow<UserProfile?>
+
+    suspend fun signIn(email: String, password: String)
+    suspend fun signUp(name: String, email: String, password: String)
+    suspend fun signOut()
+    suspend fun updateName(name: String)
+
+    fun circles(): Flow<List<Circle>>
+    suspend fun createCircle(name: String): Circle
+    suspend fun joinCircle(inviteCode: String): Circle
+    suspend fun leaveCircle(circleId: String)
+
+    fun members(circleId: String): Flow<List<Member>>
+    fun places(circleId: String): Flow<List<Place>>
+    fun alerts(circleId: String): Flow<List<Alert>>
+
+    suspend fun addPlace(circleId: String, place: Place)
+    suspend fun removePlace(circleId: String, placeId: String)
+
+    suspend fun publishLocation(location: MyLocation)
+    suspend fun setSharing(enabled: Boolean)
+    suspend fun postAlert(type: AlertType, message: String, lat: Double? = null, lng: Double? = null)
+
+    fun history(uid: String): Flow<List<LocationPoint>>
+}

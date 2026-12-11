@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isMember(circleId) {
+      return signedIn() && request.auth.uid in get(/databases/$(database)/documents/circles/$(circleId)).data.memberIds;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+      match /history/{id} {
+        allow write: if signedIn() && request.auth.uid == uid;
+        // Circle members may view history; tighten if needed.
+        allow read: if signedIn();
+      }
+    }
+
+    match /circles/{circleId} {
+      // Any signed-in user may look up a circle by invite code and add themselves.
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isMember(circleId)
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+            && request.resource.data.memberIds.hasAll(resource.data.memberIds));
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if isMember(circleId);
+        allow write: if signedIn() && request.auth.uid == uid;
+      }
+      match /places/{id} {
+        allow read, write: if isMember(circleId);
+      }
+      match /alerts/{id} {
+        allow read: if isMember(circleId);
+        allow create: if isMember(circleId) && request.resource.data.fromUid == request.auth.uid;
+      }
+    }
+  }
+}
