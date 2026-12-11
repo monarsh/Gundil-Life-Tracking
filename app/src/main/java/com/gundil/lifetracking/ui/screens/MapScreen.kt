@@ -145,7 +145,12 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
     if (sosDialog) AlertDialog(
         onDismissRequest = { sosDialog = false },
         title = { Text("Send SOS?") },
-        text = { Text("Your circle gets an emergency alert with your location. You can also call $emergency.") },
+        text = {
+            Text(
+                if (emergency.isNotBlank()) "Your circle gets an emergency alert with your location. You can also call $emergency."
+                else "Your circle gets an emergency alert with your location. To call someone too, set an emergency number in Settings.",
+            )
+        },
         confirmButton = {
             Button(onClick = { vm.sendSos(); sosDialog = false }, colors = ButtonDefaults.buttonColors(containerColor = SosRed)) {
                 Text("Send SOS")
@@ -153,7 +158,7 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
         },
         dismissButton = {
             Row {
-                TextButton(onClick = {
+                if (emergency.isNotBlank()) TextButton(onClick = {
                     vm.sendSos(); sosDialog = false
                     // Tablets without a phone radio have no dialer: SOS alert still goes out.
                     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$emergency"))) }

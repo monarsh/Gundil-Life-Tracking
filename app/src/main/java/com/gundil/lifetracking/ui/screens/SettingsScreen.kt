@@ -74,7 +74,10 @@ fun SettingsScreen(vm: MainViewModel) {
         HorizontalDivider()
         Text("Emergency", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(emergency, { vm.setEmergencyNumber(it.filter { c -> c.isDigit() || c == '+' }) }, Modifier.fillMaxWidth(),
-            label = { Text("Number to call with SOS") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            label = { Text("Number to call with SOS") }, placeholder = { Text("Not set") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+        Text("Optional. Empty: SOS only alerts your circle. Set a family member or your local emergency number.",
+            style = MaterialTheme.typography.bodySmall)
 
         HorizontalDivider()
         Text(if (vm.repo.isDemo) "Mode: Demo (offline, simulated circle)" else "Mode: Live (Firebase)", style = MaterialTheme.typography.bodySmall)

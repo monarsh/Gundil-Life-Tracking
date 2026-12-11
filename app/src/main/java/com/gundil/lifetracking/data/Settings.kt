@@ -11,7 +11,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putString("circle", v).apply()
 
     var emergencyNumber: String
-        get() = prefs.getString("sos_number", "999") ?: "999"
+        get() = prefs.getString("sos_number", "") ?: ""   // empty until the user sets one
         set(v) = prefs.edit().putString("sos_number", v).apply()
 
     var sharingEnabled: Boolean
