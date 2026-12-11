@@ -90,6 +90,8 @@ class LocationService : LifecycleService() {
                 }
             }.collect { (places, alerts) ->
                 GeofenceSync.sync(this@LocationService, places)
+                // Live mode: the Cloud Function pushes alerts via FCM. Demo mode: notify locally.
+                if (!repo.isDemo) return@collect
                 val me = repo.currentUser.value?.uid
                 alerts.filter { it.createdAt >= startedAt && it.fromUid != me && seenAlerts.add(it.id) }.forEach { a ->
                     val sos = a.type == AlertType.SOS.name

@@ -1,9 +1,9 @@
-name: Deploy Firestore rules
+name: Deploy Firebase backend
 
 on:
   push:
     branches: [main]
-    paths: ['firebase/**', 'firebase.json']
+    paths: ['firebase/**', 'firebase.json', 'functions/**']
   workflow_dispatch:
 
 jobs:
@@ -23,16 +23,20 @@ jobs:
           fi
 
       - uses: actions/setup-node@v4
-        if: env.SKIP != 'true'
         with:
           node-version: '22'
 
-      - name: Deploy rules and indexes
+      - name: Test functions
+        working-directory: functions
+        run: npm ci --no-audit --no-fund && npm test
+
+      - name: Deploy rules, indexes and functions
         if: env.SKIP != 'true'
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           PID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FUNCTION_REGION: ${{ vars.FUNCTION_REGION || 'asia-southeast1' }}
         run: |
           echo "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx --yes firebase-tools@latest deploy --only firestore --project "$PID" --non-interactive
+          npx --yes firebase-tools@latest deploy --only firestore,functions --project "$PID" --non-interactive --force

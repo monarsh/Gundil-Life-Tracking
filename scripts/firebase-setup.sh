@@ -39,6 +39,14 @@ $FB firestore:databases:create "(default)" --location "$LOCATION" --project "$PR
 echo "==> Deploy Firestore rules"
 $FB deploy --only firestore --project "$PROJECT_ID"
 
+echo "==> Deploy push notification function (needs Blaze plan)"
+(cd functions && npm ci --no-audit --no-fund)
+if ! FUNCTION_REGION="$LOCATION" $FB deploy --only functions --project "$PROJECT_ID"; then
+  echo "!! Functions deploy failed. Upgrade to the Blaze plan:"
+  echo "   https://console.firebase.google.com/project/$PROJECT_ID/usage/details"
+  echo "   Then run: npx firebase-tools deploy --only functions --project $PROJECT_ID"
+fi
+
 cat <<MSG
 
 Done. Two manual steps remain:

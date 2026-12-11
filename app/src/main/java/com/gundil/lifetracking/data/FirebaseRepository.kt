@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -36,6 +37,9 @@ class FirebaseRepository : Repository {
 
     init {
         auth.addAuthStateListener { _user.value = it.currentUser?.toProfile() }
+        // Refresh the token on every start; it can change after reinstall or data clear.
+        if (auth.currentUser != null) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+            .launch { PushTokens.register() }
     }
 
     private fun com.google.firebase.auth.FirebaseUser.toProfile() =
@@ -46,14 +50,17 @@ class FirebaseRepository : Repository {
     override suspend fun signIn(email: String, password: String) {
         auth.signInWithEmailAndPassword(email.trim(), password).await()
         _user.value = auth.currentUser?.toProfile()
+        PushTokens.register()
     }
 
     override suspend fun signUp(name: String, email: String, password: String) {
         auth.createUserWithEmailAndPassword(email.trim(), password).await()
         updateName(name)
+        PushTokens.register()
     }
 
     override suspend fun signOut() {
+        PushTokens.unregister()
         auth.signOut()
         _user.value = null
     }

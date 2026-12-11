@@ -7,7 +7,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.2` (versionCode 2). Tag `v1.0.0-alpha.2` (made by CI). Pre-release.
+- `1.0.0-alpha.3` (versionCode 3). Tag `v1.0.0-alpha.3` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.2` (rename + Firebase setup).
 - Earlier: `v1.0.0-alpha.1` (old name Gundil Life360, package `com.gundil.life360`).
 
 ## Release rules (from user)
@@ -37,7 +38,11 @@
 - `firebase/firestore.rules`: security rules. `firebase.json` points Firebase CLI to them.
 - `scripts/firebase-setup.sh`: one-time Firebase project setup (run on user's computer).
 - `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
-- `.github/workflows/firebase-rules.yml`: deploys rules when `firebase/**` changes. Needs secrets `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`. Skips if missing.
+- `.github/workflows/firebase-deploy.yml`: tests functions; deploys rules + functions when `firebase/**`, `functions/**` or `firebase.json` change. Needs secrets `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_PROJECT_ID`. Deploy skips if missing. Optional repo variable `FUNCTION_REGION`.
+- `functions/index.js`: Cloud Function `onAlertCreated`. Sends FCM data messages to circle members except sender. Removes dead tokens.
+- `functions/message.js` + `functions/test/`: payload helpers and unit tests (`npm test`).
+- `location/PushService.kt`: receives FCM data messages, shows notifications (SOS on high-priority channel).
+- `data/PushTokens.kt`: saves token to `users/{uid}.fcmTokens` on sign-in and start; removes on sign-out.
 
 ## Build locally
 - Needs Android SDK 35 and `local.properties` with `sdk.dir`.
@@ -49,7 +54,8 @@
 - App shows friendly errors for: Email/Password off, rules not deployed, no Firestore database.
 
 ## Known limits / next steps
-- Alerts reach other phones only while their LocationService runs. Add FCM + Cloud Function for true push.
+- Push needs Blaze plan and a deployed function. Not tested end-to-end: no Firebase project exists yet.
+- Live mode: LocationService no longer shows alerts from the Firestore listener (FCM does it). Demo mode still notifies locally.
 - Release APK is not signed with a release key. CI ships the debug APK. Add keystore secrets for signed release builds.
 - History read rule allows any signed-in user. Tighten to circle members.
 - No automated tests yet.

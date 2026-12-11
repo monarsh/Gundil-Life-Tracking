@@ -8,6 +8,7 @@ Family location-sharing app for Android. Kotlin + Jetpack Compose.
 - Battery level, charging state, driving speed, last-seen time per member.
 - Places with arrive/leave alerts (geofences, work in background).
 - SOS button: alerts the circle with location; optional emergency call.
+- Push notifications for SOS, arrive, leave and low battery (live mode, Cloud Function).
 - Low-battery alerts. Location history trail (last 24 h).
 - Pause sharing. Restart sharing after reboot.
 
