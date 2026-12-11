@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "125406796437",
+    "project_id": "gundil-life-1",
+    "storage_bucket": "gundil-life-1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:125406796437:android:a6ff890339c011ea9e999c",
+        "android_client_info": {
+          "package_name": "com.gundil.lifetracking"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD95hQjlHuCh9lLAvMtCB9sDNoHs-euBgI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
