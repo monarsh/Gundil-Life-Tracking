@@ -38,7 +38,7 @@ data class Place(
     val radiusM: Float = 150f,
 )
 
-enum class AlertType { SOS, ARRIVE, LEAVE, LOW_BATTERY, INFO }
+enum class AlertType { SOS, ARRIVE, LEAVE, LOW_BATTERY, CHECK_IN, INFO }
 
 data class Alert(
     val id: String = "",
@@ -65,3 +65,35 @@ data class MyLocation(
     val battery: Int,
     val charging: Boolean,
 )
+
+data class ChatMessage(
+    val id: String = "",
+    val text: String = "",
+    val fromUid: String = "",
+    val fromName: String = "",
+    val createdAt: Long = 0L,
+)
+
+/** One finished drive, written by the driver's phone. */
+data class Drive(
+    val id: String = "",
+    val uid: String = "",
+    val name: String = "",
+    val startAt: Long = 0L,
+    val endAt: Long = 0L,
+    val distanceKm: Double = 0.0,
+    val maxKmh: Double = 0.0,
+) {
+    val avgKmh: Double get() {
+        val h = (endAt - startAt) / 3_600_000.0
+        return if (h > 0) distanceKm / h else 0.0
+    }
+}
+
+/** Weekly driving summary for one member. */
+data class DriveSummary(val uid: String, val name: String, val trips: Int, val km: Double, val topKmh: Double)
+
+fun List<Drive>.summaries(sinceMs: Long): List<DriveSummary> =
+    filter { it.endAt >= sinceMs }.groupBy { it.uid }.map { (uid, d) ->
+        DriveSummary(uid, d.first().name, d.size, d.sumOf { it.distanceKm }, d.maxOf { it.maxKmh })
+    }.sortedByDescending { it.km }

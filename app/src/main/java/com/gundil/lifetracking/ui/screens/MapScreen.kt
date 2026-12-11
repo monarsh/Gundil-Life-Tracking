@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.filled.WhereToVote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -102,6 +103,7 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
             SmallFloatingActionButton(onClick = {
                 members.firstOrNull { it.uid == me?.uid && it.hasLocation }?.let { focus(it) }
             }) { Icon(Icons.Filled.MyLocation, "My location") }
+            SmallFloatingActionButton(onClick = { vm.checkIn() }) { Icon(Icons.Filled.WhereToVote, "Check in") }
             if (focused != null) SmallFloatingActionButton(onClick = { vm.focusedMember.value = null }) {
                 Icon(Icons.Filled.Timeline, "Hide history")
             }

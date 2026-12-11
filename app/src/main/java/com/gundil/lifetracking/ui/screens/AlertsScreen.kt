@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WhereToVote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +43,7 @@ fun AlertsScreen(vm: MainViewModel, mapController: MapController, openMap: () ->
                 AlertType.ARRIVE -> Icons.AutoMirrored.Filled.Login to MaterialTheme.colorScheme.primary
                 AlertType.LEAVE -> Icons.AutoMirrored.Filled.Logout to MaterialTheme.colorScheme.secondary
                 AlertType.LOW_BATTERY -> Icons.Filled.BatteryAlert to SosRed
+                AlertType.CHECK_IN -> Icons.Filled.WhereToVote to MaterialTheme.colorScheme.primary
                 AlertType.INFO -> Icons.Filled.Info to MaterialTheme.colorScheme.onSurfaceVariant
             }
             ListItem(

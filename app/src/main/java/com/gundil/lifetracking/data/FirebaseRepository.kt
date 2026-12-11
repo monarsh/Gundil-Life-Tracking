@@ -24,6 +24,8 @@ import kotlinx.coroutines.tasks.await
  *  circles/{cid}/members/{uid}         Member
  *  circles/{cid}/places/{pid}          Place
  *  circles/{cid}/alerts/{aid}          Alert
+ *  circles/{cid}/messages/{mid}        ChatMessage
+ *  circles/{cid}/drives/{did}          Drive
  */
 class FirebaseRepository : Repository {
     private val auth = FirebaseAuth.getInstance()
@@ -188,6 +190,37 @@ class FirebaseRepository : Repository {
         circleIds().forEach {
             db.collection("circles").document(it).collection("alerts").add(alert).await()
         }
+    }
+
+    override fun messages(circleId: String): Flow<List<ChatMessage>> = callbackFlow {
+        val reg = db.collection("circles").document(circleId).collection("messages")
+            .orderBy("createdAt", Query.Direction.DESCENDING).limit(200)
+            .addSnapshotListener { snap, _ ->
+                trySend(snap?.documents?.mapNotNull { d -> d.toObject(ChatMessage::class.java)?.copy(id = d.id) }.orEmpty().reversed())
+            }
+        awaitClose { reg.remove() }
+    }
+
+    override suspend fun sendMessage(circleId: String, text: String) {
+        val me = currentUser.value ?: return
+        val msg = ChatMessage("", text.trim().take(2000), me.uid, me.name, System.currentTimeMillis())
+        db.collection("circles").document(circleId).collection("messages").add(msg).await()
+    }
+
+    override fun drives(circleId: String): Flow<List<Drive>> = callbackFlow {
+        val since = System.currentTimeMillis() - 7 * 86_400_000L
+        val reg = db.collection("circles").document(circleId).collection("drives")
+            .whereGreaterThan("endAt", since).orderBy("endAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snap, _ ->
+                trySend(snap?.documents?.mapNotNull { d -> d.toObject(Drive::class.java)?.copy(id = d.id) }.orEmpty())
+            }
+        awaitClose { reg.remove() }
+    }
+
+    override suspend fun recordDrive(drive: Drive) {
+        val me = currentUser.value ?: return
+        val d = drive.copy(id = "", uid = me.uid, name = me.name)
+        circleIds().forEach { db.collection("circles").document(it).collection("drives").add(d).await() }
     }
 
     override fun history(circleId: String, uid: String): Flow<List<LocationPoint>> = callbackFlow {

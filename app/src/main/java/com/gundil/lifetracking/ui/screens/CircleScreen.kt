@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gundil.lifetracking.R
+import com.gundil.lifetracking.data.summaries
 import com.gundil.lifetracking.ui.MainViewModel
 
 @Composable
@@ -41,6 +44,7 @@ fun CircleScreen(vm: MainViewModel) {
     val circle by vm.circle.collectAsState()
     val members by vm.members.collectAsState()
     val busy by vm.busy.collectAsState()
+    val drives by vm.drives.collectAsState()
     var newName by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -62,6 +66,19 @@ fun CircleScreen(vm: MainViewModel) {
                         TextButton(onClick = { vm.leaveCircle() }) { Text("Leave circle") }
                     }
                 }
+            }
+        }
+
+        if (circle != null) {
+            val summaries = drives.summaries(System.currentTimeMillis() - 7 * 86_400_000L)
+            Text("Driving, last 7 days", style = MaterialTheme.typography.titleMedium)
+            if (summaries.isEmpty()) Text("No drives yet.", style = MaterialTheme.typography.bodySmall)
+            summaries.forEach { d ->
+                ListItem(
+                    headlineContent = { Text(d.name) },
+                    supportingContent = { Text("${d.trips} trip(s) · %.1f km · top %.0f km/h".format(d.km, d.topKmh)) },
+                    leadingContent = { Icon(Icons.Filled.DirectionsCar, null, tint = MaterialTheme.colorScheme.primary) },
+                )
             }
         }
 

@@ -5,7 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.gundil.lifetracking.data.Alert
 import com.gundil.lifetracking.data.AlertType
+import com.gundil.lifetracking.data.ChatMessage
 import com.gundil.lifetracking.data.Circle
+import com.gundil.lifetracking.data.Drive
 import com.gundil.lifetracking.data.LocationPoint
 import com.gundil.lifetracking.data.Member
 import com.gundil.lifetracking.data.Place
@@ -49,6 +51,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val members: StateFlow<List<Member>> = perCircle { repo.members(it) }
     val places: StateFlow<List<Place>> = perCircle { repo.places(it) }
     val alerts: StateFlow<List<Alert>> = perCircle { repo.alerts(it) }
+    val messages: StateFlow<List<ChatMessage>> = perCircle { repo.messages(it) }
+    val drives: StateFlow<List<Drive>> = perCircle { repo.drives(it) }
 
     val focusedMember = MutableStateFlow<String?>(null)
     val history: StateFlow<List<LocationPoint>> = combine(focusedMember, circle) { uid, c -> uid to c?.id }.flatMapLatest { (uid, cid) ->
@@ -94,6 +98,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val me = members.value.firstOrNull { it.uid == user.value?.uid }
         repo.postAlert(AlertType.SOS, "${user.value?.name} needs help!", me?.lat, me?.lng)
         message.value = "SOS sent to your circle"
+    }
+
+    fun sendMessage(text: String) = run {
+        if (text.isBlank()) return@run
+        val c = circle.value ?: error("Join or create a circle first")
+        repo.sendMessage(c.id, text)
+    }
+
+    /** Tells the circle "I'm here", naming the place if inside one. */
+    fun checkIn() = run {
+        val name = user.value?.name ?: return@run
+        val me = members.value.firstOrNull { it.uid == user.value?.uid && it.hasLocation }
+            ?: error("No location yet. Wait for GPS and try again.")
+        val place = places.value.firstOrNull {
+            com.gundil.lifetracking.car.distanceM(me.lat, me.lng, it.lat, it.lng) <= it.radiusM
+        }
+        val text = if (place != null) "$name checked in at ${place.name}" else "$name checked in"
+        repo.postAlert(AlertType.CHECK_IN, text, me.lat, me.lng)
+        message.value = "Checked in"
     }
 
     fun startSharingIfAllowed() { if (sharing.value && user.value != null) LocationService.start(getApplication()) }

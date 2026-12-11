@@ -69,4 +69,16 @@ class DemoRepositoryTest {
         repo.signOut()
         assertNull(repo.currentUser.value)
     }
+
+    @Test fun chatSendAppearsLast() = runTest {
+        repo.sendMessage("family", "  Hello  ")
+        val last = repo.messages("family").first().last()
+        assertEquals("Hello", last.text)
+        assertEquals("me", last.fromUid)
+    }
+
+    @Test fun recordDriveIsListedForMe() = runTest {
+        repo.recordDrive(Drive(startAt = 1, endAt = 2, distanceKm = 3.0, maxKmh = 50.0))
+        assertTrue(repo.drives("family").first().any { it.uid == "me" && it.name == "Siti" })
+    }
 }

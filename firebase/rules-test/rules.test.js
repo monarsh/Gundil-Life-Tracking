@@ -104,3 +104,20 @@ test("create circle and its invite", async () => {
   await assertFails(setDoc(doc(db("dave"), "invites/EEE333"), { circleId: "c1", createdBy: "dave" }));
   await assertFails(setDoc(doc(db("dave"), "circles/c4"), { name: "D", ownerId: "dave", memberIds: ["dave", "alice"] }));
 });
+
+test("chat: members send as themselves, max 2000 chars", async () => {
+  const msg = (from, text) => ({ text, fromUid: from, fromName: "X", createdAt: 1 });
+  await assertSucceeds(addDoc(collection(db("bob"), "circles/c1/messages"), msg("bob", "hi")));
+  await assertFails(addDoc(collection(db("bob"), "circles/c1/messages"), msg("alice", "fake")));
+  await assertFails(addDoc(collection(db("bob"), "circles/c1/messages"), msg("bob", "")));
+  await assertFails(addDoc(collection(db("bob"), "circles/c1/messages"), msg("bob", "x".repeat(2001))));
+  await assertFails(addDoc(collection(db("carol"), "circles/c1/messages"), msg("carol", "hi")));
+  await assertFails(getDocs(collection(db("carol"), "circles/c1/messages")));
+});
+
+test("drives: members read, write own only", async () => {
+  await assertSucceeds(addDoc(collection(db("bob"), "circles/c1/drives"), { uid: "bob", distanceKm: 5, endAt: 1 }));
+  await assertFails(addDoc(collection(db("bob"), "circles/c1/drives"), { uid: "alice", distanceKm: 5, endAt: 1 }));
+  await assertSucceeds(getDocs(collection(db("alice"), "circles/c1/drives")));
+  await assertFails(getDocs(collection(db("carol"), "circles/c1/drives")));
+});

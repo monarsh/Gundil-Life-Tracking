@@ -69,6 +69,18 @@ service cloud.firestore {
         allow read: if isMember(circleId);
         allow create: if isMember(circleId) && request.resource.data.fromUid == me();
       }
+      match /messages/{id} {
+        allow read: if isMember(circleId);
+        allow create: if isMember(circleId) && request.resource.data.fromUid == me()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+        allow delete: if signedIn() && resource.data.fromUid == me();
+      }
+      match /drives/{id} {
+        allow read: if isMember(circleId);
+        allow create: if isMember(circleId) && request.resource.data.uid == me();
+        allow delete: if signedIn() && resource.data.uid == me();
+      }
     }
   }
 }

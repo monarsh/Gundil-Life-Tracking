@@ -48,6 +48,12 @@ fun OsmMap(
             this.controller.setCenter(GeoPoint(3.1390, 101.6869))
         }
     }
+    // Dark theme: invert the tile colours so the map is dark too.
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    LaunchedEffect(dark) {
+        mapView.overlayManager.tilesOverlay.setColorFilter(if (dark) org.osmdroid.views.overlay.TilesOverlay.INVERT_COLORS else null)
+        mapView.invalidate()
+    }
     val iconCache = remember { HashMap<String, BitmapDrawable>() }
     val centred = remember { booleanArrayOf(false) }
 

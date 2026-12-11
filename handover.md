@@ -8,7 +8,8 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.8` (versionCode 8). Tag `v1.0.0-alpha.8` (made by CI). Pre-release.
+- `1.0.0-alpha.9` (versionCode 9). Tag `v1.0.0-alpha.9` (made by CI). Pre-release.
+- Earlier: `v1.0.0-alpha.8` (app tests in CI).
 - Earlier: `v1.0.0-alpha.7` (tighter Firestore rules).
 - Earlier: `v1.0.0-alpha.6` (Android Auto, tablet, fixed key).
 - Earlier: `v1.0.0-alpha.5` (repo key config, but key file was not committed: random key).
@@ -56,9 +57,15 @@
 - `location/LocationService.kt`: foreground service. Publishes location, syncs geofences, notifies alerts.
 - `location/GeofenceSync.kt`, `GeofenceReceiver.kt`: place arrive/leave alerts.
 - `location/BootReceiver.kt`: restarts sharing after reboot.
-- `ui/MainViewModel.kt`: app state. `ui/screens/*`: Auth, Map, Places, Alerts, Circle, Settings.
+- `ui/MainViewModel.kt`: app state, `sendMessage`, `checkIn`. `ui/screens/*`: Auth, Map, Places, Chat, Alerts, Circle, Settings.
+- Navigation tabs: Map, Places, Chat, Alerts, Circle. Settings opens from the gear icon in the top bar (not on Map tab).
+- `location/DriveTracker.kt`: drive detection (start >= 6.7 m/s, end after 3 min < 2 m/s, min 0.5 km). Fed by LocationService; writes `circles/{cid}/drives`.
+- Chat: `circles/{cid}/messages` (max 2000 chars). Push via function `onMessageCreated`, channel `chat`.
+- Check-in: map button posts alert type `CHECK_IN`.
+- Driving report: Circle screen, `List<Drive>.summaries()`.
+- Dark map: `OsmMap` inverts tile colours when system dark theme is on.
 - `firebase/firestore.rules`: security rules. Circles readable by members only. Join needs `invites/{code}` (get by code, no list); client writes `joinCode` with the `memberIds` update. History at `circles/{cid}/members/{uid}/history` (members only).
-- `firebase/rules-test/`: 12 rules tests on the Firestore emulator: `npx firebase-tools emulators:exec --only firestore --project demo-gundil "npm --prefix firebase/rules-test test"`. CI runs them in `firebase-deploy.yml`.
+- `firebase/rules-test/`: 14 rules tests on the Firestore emulator: `npx firebase-tools emulators:exec --only firestore --project demo-gundil "npm --prefix firebase/rules-test test"`. CI runs them in `firebase-deploy.yml`.
 - `firebase.json` points Firebase CLI to rules, indexes and functions.
 - `scripts/firebase-setup.sh`: one-time Firebase project setup (run on user's computer).
 - `docs/firebase-setup.md`: Firebase guide and GitHub secrets list.
@@ -78,9 +85,9 @@
 - App shows friendly errors for: Email/Password off, rules not deployed, no Firestore database.
 
 ## Tests
-- App: `./gradlew testDebugUnitTest` (22 tests). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (29 tests, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
-- Functions: `cd functions && npm test` (3). Rules: see firebase/rules-test (12).
+- Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).
 
 ## Known limits / next steps

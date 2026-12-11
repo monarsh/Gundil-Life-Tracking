@@ -29,6 +29,8 @@ class DemoRepository : Repository {
     private val members = MutableStateFlow<Map<String, List<Member>>>(emptyMap())
     private val places = MutableStateFlow<Map<String, List<Place>>>(emptyMap())
     private val alerts = MutableStateFlow<Map<String, List<Alert>>>(emptyMap())
+    private val messages = MutableStateFlow<Map<String, List<ChatMessage>>>(emptyMap())
+    private val drives = MutableStateFlow<List<Drive>>(emptyList())
     private val historyPoints = MutableStateFlow<List<LocationPoint>>(emptyList())
     private var sharing = true
     private var centerLat = 3.1390   // Kuala Lumpur until a real fix arrives
@@ -65,6 +67,15 @@ class DemoRepository : Repository {
             ),
         )
         alerts.value = mapOf(cid to listOf(Alert("a1", AlertType.ARRIVE.name, "Adik arrived at School", "u3", "Adik", now - 3600_000)))
+        messages.value = mapOf(cid to listOf(
+            ChatMessage("m1", "Dinner at 8 tonight?", "u2", "Ibu", now - 50 * 60_000),
+            ChatMessage("m2", "OK, on my way home after work", "u1", "Ayah", now - 45 * 60_000),
+        ))
+        drives.value = listOf(
+            Drive("d1", "u1", "Ayah", now - 26 * 3600_000L, now - 25 * 3600_000L, 32.4, 96.0),
+            Drive("d2", "u1", "Ayah", now - 3 * 3600_000L, now - 2 * 3600_000L - 20 * 60_000, 18.7, 84.0),
+            Drive("d3", "u2", "Ibu", now - 50 * 3600_000L, now - 49 * 3600_000L - 30 * 60_000, 9.2, 62.0),
+        )
         scope.launch { simulate(cid) }
     }
 
@@ -147,6 +158,20 @@ class DemoRepository : Repository {
     override suspend fun postAlert(type: AlertType, message: String, lat: Double?, lng: Double?) {
         val a = Alert(UUID.randomUUID().toString(), type.name, message, "me", me().name, System.currentTimeMillis(), lat, lng)
         alerts.update { all -> all.mapValues { (_, l) -> l + a } }
+    }
+
+    override fun messages(circleId: String): Flow<List<ChatMessage>> = messages.map { it[circleId].orEmpty() }
+
+    override suspend fun sendMessage(circleId: String, text: String) {
+        val m = ChatMessage(UUID.randomUUID().toString(), text.trim(), "me", me().name, System.currentTimeMillis())
+        messages.update { it + (circleId to it[circleId].orEmpty() + m) }
+    }
+
+    override fun drives(circleId: String): Flow<List<Drive>> =
+        drives.map { all -> all.sortedByDescending { it.endAt } }
+
+    override suspend fun recordDrive(drive: Drive) {
+        drives.update { it + drive.copy(id = UUID.randomUUID().toString(), uid = "me", name = me().name) }
     }
 
     override fun history(circleId: String, uid: String): Flow<List<LocationPoint>> =

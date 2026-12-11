@@ -17,6 +17,7 @@ object Notifications {
     const val CHANNEL_SHARING = "sharing"
     const val CHANNEL_ALERTS = "alerts"
     const val CHANNEL_SOS = "sos"
+    const val CHANNEL_CHAT = "chat"
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -25,6 +26,7 @@ object Notifications {
                 NotificationChannel(CHANNEL_SHARING, "Location sharing", NotificationManager.IMPORTANCE_LOW),
                 NotificationChannel(CHANNEL_ALERTS, "Place & battery alerts", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(CHANNEL_SOS, "SOS emergencies", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL_CHAT, "Circle chat", NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )
     }
@@ -34,11 +36,11 @@ object Notifications {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    fun show(context: Context, id: Int, title: String, text: String, sos: Boolean = false) {
+    fun show(context: Context, id: Int, title: String, text: String, sos: Boolean = false, channel: String? = null) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             android.os.Build.VERSION.SDK_INT >= 33
         ) return
-        val n = NotificationCompat.Builder(context, if (sos) CHANNEL_SOS else CHANNEL_ALERTS)
+        val n = NotificationCompat.Builder(context, channel ?: if (sos) CHANNEL_SOS else CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)

@@ -5,6 +5,7 @@ const TITLES = {
   ARRIVE: (a) => a.fromName || "Arrival",
   LEAVE: (a) => a.fromName || "Departure",
   LOW_BATTERY: () => "Low battery",
+  CHECK_IN: (a) => a.fromName || "Check-in",
   INFO: (a) => a.fromName || "Gundil Life Tracking",
 };
 
@@ -25,6 +26,18 @@ function buildData(alertId, circleId, alert) {
   return data;
 }
 
+/** FCM data payload for a chat message. */
+function buildChatData(messageId, circleId, circleName, msg) {
+  const body = String(msg.text || "");
+  return {
+    alertId: String(messageId),
+    circleId: String(circleId),
+    type: "CHAT",
+    title: `${msg.fromName || "Someone"} · ${circleName || "Circle"}`,
+    body: body.length > 500 ? body.slice(0, 497) + "..." : body,
+  };
+}
+
 /** Recipients: every circle member except the sender. */
 function recipients(memberIds, fromUid) {
   return [...new Set(memberIds || [])].filter((uid) => uid && uid !== fromUid);
@@ -37,4 +50,4 @@ const DEAD_TOKEN_CODES = new Set([
   "messaging/invalid-argument",
 ]);
 
-module.exports = { buildData, recipients, DEAD_TOKEN_CODES };
+module.exports = { buildData, buildChatData, recipients, DEAD_TOKEN_CODES };

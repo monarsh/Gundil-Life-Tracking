@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Notifications
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -46,6 +48,7 @@ import com.gundil.lifetracking.ui.MainViewModel
 import com.gundil.lifetracking.ui.components.MapController
 import com.gundil.lifetracking.ui.screens.AlertsScreen
 import com.gundil.lifetracking.ui.screens.AuthScreen
+import com.gundil.lifetracking.ui.screens.ChatScreen
 import com.gundil.lifetracking.ui.screens.CircleScreen
 import com.gundil.lifetracking.ui.screens.MapScreen
 import com.gundil.lifetracking.ui.screens.PlacesScreen
@@ -95,10 +98,12 @@ private fun RequestPermissions(vm: MainViewModel) {
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     MAP("map", "Map", Icons.Filled.Map),
     PLACES("places", "Places", Icons.Filled.Place),
+    CHAT("chat", "Chat", Icons.AutoMirrored.Filled.Chat),
     ALERTS("alerts", "Alerts", Icons.Filled.Notifications),
     CIRCLE("circle", "Circle", Icons.Filled.Groups),
-    SETTINGS("settings", "Settings", Icons.Filled.Settings),
 }
+
+private const val SETTINGS_ROUTE = "settings"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,7 +120,12 @@ private fun MainNav(vm: MainViewModel) {
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     Scaffold(
         topBar = {
-            if (current != Tab.MAP.route) TopAppBar(title = { Text(Tab.entries.firstOrNull { it.route == current }?.label.orEmpty()) })
+            if (current != Tab.MAP.route) TopAppBar(
+                title = { Text(Tab.entries.firstOrNull { it.route == current }?.label ?: "Settings") },
+                actions = {
+                    if (current != SETTINGS_ROUTE) IconButton(onClick = { go(SETTINGS_ROUTE) }) { Icon(Icons.Filled.Settings, "Settings") }
+                },
+            )
         },
         bottomBar = {
             if (!wide) NavigationBar {
@@ -138,7 +148,8 @@ private fun MainNav(vm: MainViewModel) {
             composable(Tab.PLACES.route) { PlacesScreen(vm, mapController) }
             composable(Tab.ALERTS.route) { AlertsScreen(vm, mapController) { go(Tab.MAP.route) } }
             composable(Tab.CIRCLE.route) { CircleScreen(vm) }
-            composable(Tab.SETTINGS.route) { SettingsScreen(vm) }
+            composable(Tab.CHAT.route) { ChatScreen(vm) }
+            composable(SETTINGS_ROUTE) { SettingsScreen(vm) }
         }
         }
     }

@@ -30,5 +30,12 @@ interface Repository {
     suspend fun postAlert(type: AlertType, message: String, lat: Double? = null, lng: Double? = null)
 
     /** Last 24 h of [uid]'s positions, readable only by members of [circleId]. */
+    fun messages(circleId: String): Flow<List<ChatMessage>>
+    suspend fun sendMessage(circleId: String, text: String)
+
+    /** Drives of all circle members, last 7 days. */
+    fun drives(circleId: String): Flow<List<Drive>>
+    suspend fun recordDrive(drive: Drive)
+
     fun history(circleId: String, uid: String): Flow<List<LocationPoint>>
 }

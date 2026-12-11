@@ -10,6 +10,10 @@ Family location-sharing app for Android. Kotlin + Jetpack Compose.
 - SOS button: alerts the circle with location; optional emergency call.
 - Push notifications for SOS, arrive, leave and low battery (live mode, Cloud Function).
 - Low-battery alerts. Location history trail (last 24 h).
+- Circle chat with push notifications.
+- Check-in button: tells the circle where you are (names the place if you are inside one).
+- Driving report: trips, distance and top speed per member, last 7 days. Drives are detected automatically.
+- Dark map in dark theme.
 - Pause sharing. Restart sharing after reboot.
 
 ## Devices

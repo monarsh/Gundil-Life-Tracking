@@ -39,6 +39,7 @@ class LocationService : LifecycleService() {
     private val startedAt = System.currentTimeMillis()
     private val seenAlerts = HashSet<String>()
     private var lowBatteryReported = false
+    private val driveTracker = DriveTracker()
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -47,6 +48,7 @@ class LocationService : LifecycleService() {
             lifecycleScope.launch {
                 runCatching {
                     repo.publishLocation(MyLocation(loc.latitude, loc.longitude, loc.accuracy, loc.speed, battery, charging))
+                    driveTracker.onFix(loc.latitude, loc.longitude, loc.speed, loc.time)?.let { repo.recordDrive(it) }
                     if (battery in 0..15 && !charging && !lowBatteryReported) {
                         lowBatteryReported = true
                         repo.postAlert(AlertType.LOW_BATTERY, "${repo.currentUser.value?.name}'s battery is at $battery%")

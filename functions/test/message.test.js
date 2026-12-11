@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { buildData, recipients } = require("../message");
+const { buildData, buildChatData, recipients } = require("../message");
 
 test("recipients excludes sender and duplicates", () => {
   assert.deepStrictEqual(recipients(["a", "b", "a", "c"], "b"), ["a", "c"]);
@@ -19,4 +19,15 @@ test("unknown type falls back to INFO", () => {
   const d = buildData("x2", "c1", { type: "WHAT", message: "hi" });
   assert.strictEqual(d.type, "INFO");
   assert.strictEqual(d.lat, undefined);
+});
+
+test("check-in title uses sender name", () => {
+  assert.strictEqual(buildData("x3", "c1", { type: "CHECK_IN", fromName: "Adik", message: "Adik checked in at School" }).title, "Adik");
+});
+
+test("chat payload trims long text", () => {
+  const d = buildChatData("m1", "c1", "Family", { fromName: "Ibu", text: "y".repeat(600) });
+  assert.strictEqual(d.type, "CHAT");
+  assert.strictEqual(d.title, "Ibu · Family");
+  assert.strictEqual(d.body.length, 500);
 });
