@@ -20,8 +20,9 @@
 ## How to release
 1. Set `versionName` and `versionCode` in `app/build.gradle.kts`.
 2. Update `releases.md` and this file.
-3. Commit, push `main`, then `git tag vX.Y.Z-... && git push origin vX.Y.Z-...`.
-4. CI (`.github/workflows/android.yml`) builds the APK and creates the GitHub release. Tags with `-` become pre-releases.
+3. Commit and push `main`.
+4. CI (`.github/workflows/android.yml`) reads `versionName`, creates tag `v<versionName>` and the GitHub release with the APK. Versions with `-` become pre-releases. Bump the version for every change, or CI skips the release.
+- Note: this cloud session cannot push tags. CI creates them.
 
 ## Code map
 - `data/Repository.kt`: backend interface.
