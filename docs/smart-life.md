@@ -36,7 +36,7 @@ Open an autogate or turn on switches when a circle member arrives at (or leaves)
 - Devices and switches show the names from the Smart Life app.
 - Multi-gang switch: name each switch in Smart Life (device > pencil icon > switch names), then add the rule.
 - No name in Smart Life: the app shows Tuya's name, or "Switch 1", "Switch 2".
-- Any rule: type your own name in "Switch name" (for example Autogate). Edit a rule to change it.
+- Names cannot be typed in Gundil. Rename in Smart Life, then tap Refresh devices: rules get the new names.
 
 ## Safety
 - One run per rule every 5 minutes. Alerts older than 3 minutes are ignored.

@@ -33,3 +33,4 @@ None yet.
 - v1.0.0-alpha.25 — Place radius: use the slider (100–1000 m, steps of 10 m) or type a number (100–5000 m). Slider and number stay in step. Save is off until the number is valid.
 - v1.0.0-alpha.26 — Smart Life rules are editable (Edit button: trigger, place, members, action, ask first). Switch names fixed: the app now reads the multi-switch names list correctly and also the switch custom name from Tuya. New "Switch name" field: type any name, for example Autogate.
 - v1.0.0-alpha.27 — Export and import all settings (Settings > Backup). One JSON file with emergency number, sharing, battery saver, update options, selected circle and Smart Life (keys, devices, scenes, rules). Smart Life keys are optional in the file. Circles and places stay in your Firebase account.
+- v1.0.0-alpha.28 — Switch names come only from Smart Life: the "Switch name" field is removed. Refresh devices also updates device and switch names in saved rules.

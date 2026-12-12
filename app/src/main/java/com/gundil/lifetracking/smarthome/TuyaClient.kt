@@ -148,6 +148,19 @@ class TuyaClient(
             return out
         }
 
+        /**
+         * Switch name to keep in a rule: the channel name when the device has a custom name or
+         * several switches; empty for a one-switch device (the device name is enough).
+         */
+        fun ruleSwitchName(list: List<TuyaSwitch>, code: String): String {
+            val sw = list.firstOrNull { it.code == code }
+            return when {
+                sw == null -> if (list.isEmpty()) switchName(code.trim(), null, null) else ""
+                sw.custom || list.size > 1 -> sw.name
+                else -> ""
+            }
+        }
+
         /** "switch_1" -> "Switch 1" when Tuya has no better name. */
         fun switchName(code: String, custom: String?, functionName: String?): String =
             custom?.takeIf { it.isNotBlank() } ?: functionName?.takeIf { it.isNotBlank() }

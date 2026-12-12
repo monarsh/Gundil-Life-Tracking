@@ -98,8 +98,25 @@ fun SmartHomeScreen(vm: MainViewModel) {
                     busy = true; status = null
                     scope.launch {
                         val anyDevice = store.devices.firstOrNull()?.id.orEmpty()
-                        withContext(Dispatchers.IO) { runCatching { cfg.client().loadHome(anyDevice) } }
-                            .onSuccess { store.devices = it.devices; store.scenes = it.scenes; status = "Refreshed" }
+                        withContext(Dispatchers.IO) { runCatching {
+                            val client = cfg.client()
+                            val home = client.loadHome(anyDevice)
+                            // Keep switch names in rules in step with Smart Life.
+                            val names = rules.filter { it.action.kind == ActionKind.SWITCH }.map { it.action.targetId }.distinct()
+                                .associateWith { id -> runCatching { client.switches(id) }.getOrNull() }
+                            home to names
+                        } }
+                            .onSuccess { (home, names) ->
+                                store.devices = home.devices; store.scenes = home.scenes
+                                val byId = home.devices.associateBy { it.id }
+                                saveRules(rules.map { r ->
+                                    if (r.action.kind != ActionKind.SWITCH) return@map r
+                                    val list = names[r.action.targetId] ?: return@map r
+                                    r.copy(action = r.action.copy(switchName = TuyaClient.ruleSwitchName(list, r.action.code),
+                                        targetName = byId[r.action.targetId]?.name ?: r.action.targetName))
+                                })
+                                status = "Refreshed devices, scenes and switch names"
+                            }
                             .onFailure { status = "Refresh failed: ${it.message}" }
                         busy = false
                     }
@@ -192,21 +209,13 @@ private fun RuleDialog(vm: MainViewModel, store: SmartHomeStore, rule: SmartRule
     var sceneId by remember { mutableStateOf(a0?.takeIf { it.kind == ActionKind.SCENE }?.targetId ?: scenes.firstOrNull()?.id) }
     var deviceId by remember { mutableStateOf(a0?.takeIf { it.kind == ActionKind.SWITCH }?.targetId ?: devices.firstOrNull()?.id) }
     var code by remember { mutableStateOf(a0?.takeIf { it.kind == ActionKind.SWITCH }?.code ?: "switch_1") }
-    // Switch name shown in Gundil. Filled from Smart Life; the user can type any name.
+    // Switch name from Smart Life (not editable here). Kept from the rule until the list loads.
     var switchName by remember { mutableStateOf(a0?.switchName.orEmpty()) }
-    var nameTyped by remember { mutableStateOf(!a0?.switchName.isNullOrBlank()) }
     var switches by remember { mutableStateOf<List<TuyaSwitch>>(emptyList()) }
     var loadingSwitches by remember { mutableStateOf(false) }
     var on by remember { mutableStateOf(a0?.value ?: true) }
     var ask by remember { mutableStateOf(rule?.ask ?: false) }
-    fun suggestName(list: List<TuyaSwitch>, c: String): String {
-        val sw = list.firstOrNull { it.code == c }
-        return when {
-            sw == null -> if (list.isEmpty()) TuyaClient.switchName(c.trim(), null, null) else ""
-            sw.custom || list.size > 1 -> sw.name
-            else -> "" // one switch, no custom name: the device name is enough
-        }
-    }
+    fun suggestName(list: List<TuyaSwitch>, c: String) = TuyaClient.ruleSwitchName(list, c)
 
     LaunchedEffect(deviceId, kind) {
         switches = emptyList()
@@ -217,7 +226,7 @@ private fun RuleDialog(vm: MainViewModel, store: SmartHomeStore, rule: SmartRule
         switches = withContext(Dispatchers.IO) { runCatching { cfg.client().switches(d) }.getOrDefault(emptyList()) }
         loadingSwitches = false
         if (switches.isNotEmpty() && switches.none { it.code == code }) code = switches.first().code
-        if (!nameTyped) switchName = suggestName(switches, code)
+        if (switches.isNotEmpty()) switchName = suggestName(switches, code)
     }
 
     val place = places.firstOrNull { it.id == placeId }
@@ -271,14 +280,12 @@ private fun RuleDialog(vm: MainViewModel, store: SmartHomeStore, rule: SmartRule
                         loadingSwitches -> Text("Loading switches…", style = MaterialTheme.typography.bodySmall)
                         switches.size > 1 -> Picker("Switch", switches, switches.firstOrNull { it.code == code }, { it.name + " (${it.code})" }) {
                             code = it.code
-                            if (!nameTyped) switchName = suggestName(switches, it.code)
+                            switchName = suggestName(switches, it.code)
                         }
                         switches.size == 1 -> Text("Switch: ${switches.first().name} (${switches.first().code})", style = MaterialTheme.typography.bodySmall)
                         else -> OutlinedTextField(code, { code = it }, label = { Text("Switch code (for example switch_1)") }, singleLine = true)
                     }
-                    OutlinedTextField(switchName, { switchName = it; nameTyped = it.isNotBlank() }, Modifier.fillMaxWidth(),
-                        label = { Text("Switch name (for example Autogate)") }, placeholder = { Text("Optional") }, singleLine = true)
-                    Text("Shown in rules and notifications. Empty: only the device name.", style = MaterialTheme.typography.bodySmall)
+                    Text("Device and switch names come from the Smart Life app. Rename them there.", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(on, { on = true }, { Text("Turn on") })
                         FilterChip(!on, { on = false }, { Text("Turn off") })
