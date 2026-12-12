@@ -1,6 +1,7 @@
 package com.gundil.lifetracking.data
 
 import android.content.Context
+import com.gundil.lifetracking.location.SaverSetting
 
 /** Small local preferences: selected circle, emergency contact, sharing toggle. */
 class Settings(context: Context) {
@@ -29,4 +30,8 @@ class Settings(context: Context) {
     var skippedVersion: String?
         get() = prefs.getString("update_skip", null)
         set(v) = prefs.edit().putString("update_skip", v).apply()
+
+    var batterySaver: SaverSetting
+        get() = runCatching { SaverSetting.valueOf(prefs.getString("battery_saver", "AUTO")!!) }.getOrDefault(SaverSetting.AUTO)
+        set(v) = prefs.edit().putString("battery_saver", v.name).apply()
 }

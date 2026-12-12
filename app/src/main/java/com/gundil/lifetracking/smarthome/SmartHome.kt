@@ -14,6 +14,8 @@ import com.gundil.lifetracking.location.SeenIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -31,6 +33,19 @@ object SmartHome {
     private val lock = Mutex()
     private var client: Pair<TuyaConfig, TuyaClient>? = null
     private val away = EdgeTracker()
+    private var allAway: MutableStateFlow<Set<String>>? = null
+
+    /** Circles that have an enabled "All away" rule. LocationService watches members only for these. */
+    @Synchronized
+    fun allAwayCircles(context: Context): StateFlow<Set<String>> =
+        allAway ?: MutableStateFlow(circlesOf(SmartHomeStore(context).rules)).also { allAway = it }
+
+    /** Called when rules are saved. */
+    @Synchronized
+    fun rulesChanged(rules: List<SmartRule>) { allAway?.value = circlesOf(rules) }
+
+    private fun circlesOf(rules: List<SmartRule>) =
+        rules.filter { it.enabled && it.trigger == RuleTrigger.ALL_AWAY }.map { it.circleId }.toSet()
 
     fun onAlerts(context: Context, circleId: String, alerts: List<Alert>) {
         val store = SmartHomeStore(context)

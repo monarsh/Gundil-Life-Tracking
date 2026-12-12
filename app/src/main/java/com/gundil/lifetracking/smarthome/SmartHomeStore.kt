@@ -35,7 +35,10 @@ class SmartHomeStore(context: Context) {
 
     var rules: List<SmartRule>
         get() = array("rules").mapNotNull { runCatching { ruleFrom(it) }.getOrNull() }
-        set(v) = prefs.edit().putString("rules", JSONArray(v.map(::ruleTo)).toString()).apply()
+        set(v) {
+            prefs.edit().putString("rules", JSONArray(v.map(::ruleTo)).toString()).apply()
+            SmartHome.rulesChanged(v)
+        }
 
     fun lastRunAt(ruleId: String): Long = prefs.getLong("last_$ruleId", 0L)
     fun markRun(ruleId: String, at: Long) = prefs.edit().putLong("last_$ruleId", at).apply()

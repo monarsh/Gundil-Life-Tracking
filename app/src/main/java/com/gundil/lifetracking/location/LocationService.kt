@@ -3,6 +3,10 @@ package com.gundil.lifetracking.location
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.PowerManager
+import com.gundil.lifetracking.data.Settings
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -46,6 +50,9 @@ class LocationService : LifecycleService() {
     private var lowBatteryReported = false
     private val driveTracker = DriveTracker()
     private val gate = PublishGate()
+    private val motion = MotionState()
+    private val settings by lazy { Settings(this) }
+    private var mode: PowerMode? = null
     private var lastFix: Location? = null
     private var knownCircleIds: Set<String>? = null
 
@@ -57,6 +64,8 @@ class LocationService : LifecycleService() {
 
     private fun onFix(loc: Location, force: Boolean) {
         lastFix = loc
+        motion.onFix(loc.latitude, loc.longitude, loc.accuracy, loc.speed, System.currentTimeMillis())
+        applyPowerMode()
         LocationStatus.update { it.copy(lastFixAt = System.currentTimeMillis(), lastAccuracyM = loc.accuracy) }
         val now = System.currentTimeMillis()
         lifecycleScope.launch {
@@ -85,6 +94,11 @@ class LocationService : LifecycleService() {
             .build()
         ServiceCompat.startForeground(this, 1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         LocationStatus.update { it.copy(running = true) }
+        ContextCompat.registerReceiver(this, powerReceiver, IntentFilter().apply {
+            addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
         requestUpdates()
         watchCircles()
     }
@@ -95,18 +109,45 @@ class LocationService : LifecycleService() {
             LocationStatus.update { it.copy(lastError = "Location permission not granted") }
             stopSelf(); return
         }
-        // No minimum distance: a phone that stays at home must still report (PublishGate sends
-        // at least every 2 min). Balanced power uses Wi-Fi and cell towers, so it works indoors.
-        val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 30_000L)
-            .setMinUpdateIntervalMillis(15_000L)
-            .setWaitForAccurateLocation(false)
-            .build()
-        fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
+        applyPowerMode(forceRequest = true)
         // Fix right away, do not wait for the first interval.
         fused.lastLocation.addOnSuccessListener { it?.let { l -> onFix(l, force = true) } }
         fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
             .addOnSuccessListener { it?.let { l -> onFix(l, force = true) } }
             .addOnFailureListener { e -> LocationStatus.update { s -> s.copy(lastError = "No fix: ${e.message}") } }
+    }
+
+    /**
+     * Picks the power mode (still, moving, driving, battery saver) and re-requests location
+     * updates only when it changes. Still phones read location every 3 min instead of 30 s.
+     */
+    @SuppressLint("MissingPermission")
+    private fun applyPowerMode(forceRequest: Boolean = false) {
+        if (!hasLocationPermission(this)) return
+        val (battery, charging) = Battery.read(this)
+        val systemSaver = getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+        val saver = PowerPolicy.saverOn(settings.batterySaver, battery, charging, systemSaver)
+        val next = PowerPolicy.mode(motion, saver, charging)
+        if (next == mode && !forceRequest) return
+        mode = next
+        gate.minMoveM = next.minMoveM
+        gate.heartbeatMs = next.heartbeatMs
+        LocationStatus.update { it.copy(powerMode = next.label) }
+        // No minimum distance: a phone that stays at home must still report (heartbeat).
+        // Balanced power uses Wi-Fi and cell towers, so it works indoors and saves battery.
+        val request = LocationRequest.Builder(
+            if (next.highAccuracy) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY, next.intervalMs)
+            .setMinUpdateIntervalMillis(next.minIntervalMs)
+            .setMaxUpdateDelayMillis(if (next.saver) next.intervalMs * 2 else 0L) // saver: batch fixes, fewer wake-ups
+            .setWaitForAccurateLocation(false)
+            .build()
+        fused.removeLocationUpdates(callback)
+        fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
+    }
+
+    /** Re-checks the power mode when charging or the system battery saver changes. */
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = applyPowerMode()
     }
 
     private class CircleFeed(val circle: Circle, val places: List<Place>, val alerts: List<Alert>, val messages: List<ChatMessage>, val members: List<Member>)
@@ -118,10 +159,13 @@ class LocationService : LifecycleService() {
      */
     private fun watchCircles() {
         lifecycleScope.launch {
-            repo.circles().flatMapLatest { circles ->
+            // Members are watched only for circles with an "All away" rule: each member update
+            // wakes the phone, so skip it when nothing needs it.
+            combine(repo.circles(), SmartHome.allAwayCircles(this@LocationService)) { c, aw -> c to aw }.flatMapLatest { (circles, allAway) ->
                 if (circles.isEmpty()) flowOf(emptyList())
                 else combine(circles.map { c ->
-                    combine(repo.places(c.id), repo.alerts(c.id), repo.messages(c.id), repo.members(c.id)) { p, a, m, ms -> CircleFeed(c, p, a, m, ms) }
+                    val members = if (c.id in allAway) repo.members(c.id) else flowOf(emptyList())
+                    combine(repo.places(c.id), repo.alerts(c.id), repo.messages(c.id), members) { p, a, m, ms -> CircleFeed(c, p, a, m, ms) }
                 }) { it.toList() }
             }.collect { feeds ->
                 GeofenceSync.sync(this@LocationService, feeds.flatMap { it.places })
@@ -151,6 +195,7 @@ class LocationService : LifecycleService() {
     @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_POWER) applyPowerMode()
         if (intent?.action == ACTION_REFRESH && hasLocationPermission(this)) {
             fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
                 .addOnSuccessListener { it?.let { l -> onFix(l, force = true) } }
@@ -161,12 +206,20 @@ class LocationService : LifecycleService() {
 
     override fun onDestroy() {
         LocationStatus.update { it.copy(running = false) }
+        runCatching { unregisterReceiver(powerReceiver) }
         fused.removeLocationUpdates(callback)
         super.onDestroy()
     }
 
     companion object {
         private const val ACTION_REFRESH = "com.gundil.lifetracking.REFRESH_LOCATION"
+        private const val ACTION_POWER = "com.gundil.lifetracking.POWER_SETTING"
+
+        /** Applies a changed battery saver setting now (if the service runs). */
+        fun powerSettingChanged(context: Context) {
+            if (LocationStatus.state.value.running) ContextCompat.startForegroundService(
+                context, Intent(context, LocationService::class.java).setAction(ACTION_POWER))
+        }
 
         /** Gets a fresh fix and sends it now (starts the service if needed). */
         fun refresh(context: Context) {

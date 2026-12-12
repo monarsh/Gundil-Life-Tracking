@@ -6,9 +6,10 @@ import com.gundil.lifetracking.car.distanceM
  * Decides when to write this phone's location to Firestore.
  * Sends when moved at least [minMoveM], or when [heartbeatMs] passed (so a phone that stays
  * home still shows "just now" to the circle), or when forced (e.g. after joining a circle).
+ * LocationService changes [minMoveM] and [heartbeatMs] with the power mode.
  * Pure logic, unit tested.
  */
-class PublishGate(private val minMoveM: Double = 10.0, private val heartbeatMs: Long = 120_000L) {
+class PublishGate(var minMoveM: Double = 10.0, var heartbeatMs: Long = 120_000L) {
     private var lastLat = Double.NaN
     private var lastLng = Double.NaN
     private var lastAt = 0L

@@ -35,6 +35,9 @@ import com.gundil.lifetracking.ui.MainViewModel
 import com.gundil.lifetracking.location.LocationChecks
 import com.gundil.lifetracking.location.LocationService
 import com.gundil.lifetracking.location.LocationStatus
+import com.gundil.lifetracking.location.PowerPolicy
+import com.gundil.lifetracking.location.SaverSetting
+import androidx.compose.material3.FilterChip
 import com.gundil.lifetracking.ui.components.timeAgo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,6 +73,9 @@ fun SettingsScreen(vm: MainViewModel, onSmartHome: () -> Unit = {}) {
 
         HorizontalDivider()
         LocationStatusSection()
+
+        HorizontalDivider()
+        BatterySaverSection()
 
         HorizontalDivider()
         Text("Emergency", style = MaterialTheme.typography.titleMedium)
@@ -112,11 +118,33 @@ private fun LocationStatusSection() {
         style = MaterialTheme.typography.bodySmall)
     Text("Last sent to circle: " + (if (status.lastSentAt > 0) timeAgo(status.lastSentAt) else "not yet"),
         style = MaterialTheme.typography.bodySmall)
+    if (status.powerMode.isNotEmpty()) Text("Power mode: ${status.powerMode}", style = MaterialTheme.typography.bodySmall)
     status.lastError?.let { Text("Problem: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { LocationService.refresh(context) }) { Text("Send my location now") }
         if (!checks.batteryUnrestricted) OutlinedButton(onClick = { LocationChecks.openBatterySettings(context) }) { Text("Battery settings") }
     }
+}
+
+@Composable
+private fun BatterySaverSection() {
+    val context = LocalContext.current
+    val prefs = remember { com.gundil.lifetracking.data.Settings(context) }
+    var saver by remember { mutableStateOf(prefs.batterySaver) }
+    Text("Battery saver", style = MaterialTheme.typography.titleMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SaverSetting.entries.forEach { s ->
+            FilterChip(saver == s, {
+                saver = s; prefs.batterySaver = s
+                LocationService.powerSettingChanged(context)
+            }, { Text(s.label) })
+        }
+    }
+    Text(when (saver) {
+        SaverSetting.AUTO -> "Turns on at ${PowerPolicy.LOW_BATTERY}% battery or with the phone's battery saver. Off while charging."
+        SaverSetting.ON -> "Location every 2–10 min. Your circle sees you less often."
+        SaverSetting.OFF -> "Full updates. Uses more battery."
+    } + " A phone that stays still always checks location less often.", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

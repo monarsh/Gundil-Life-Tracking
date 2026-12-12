@@ -11,6 +11,7 @@ object LocationStatus {
         val lastAccuracyM: Float = 0f,
         val lastSentAt: Long = 0L,
         val lastError: String? = null,
+        val powerMode: String = "",
     )
 
     private val _state = MutableStateFlow(State())
