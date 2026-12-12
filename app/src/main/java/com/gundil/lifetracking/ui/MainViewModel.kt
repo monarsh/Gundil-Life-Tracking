@@ -15,6 +15,7 @@ import com.gundil.lifetracking.data.ServiceLocator
 import com.gundil.lifetracking.data.Settings
 import com.gundil.lifetracking.location.LocationService
 import com.gundil.lifetracking.smarthome.SmartHomeStore
+import com.gundil.lifetracking.backup.SettingsBackup
 import com.gundil.lifetracking.BuildConfig
 import com.gundil.lifetracking.update.AppRelease
 import com.gundil.lifetracking.update.SemVer
@@ -110,6 +111,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.setSharing(enabled)
         if (enabled) LocationService.start(getApplication()) else LocationService.stop(getApplication())
     }
+
+    /** Writes all settings to [uri] (a file the user picked). */
+    fun exportSettings(uri: android.net.Uri, includeKeys: Boolean) = run {
+        val app = getApplication<Application>()
+        val text = SettingsBackup.export(app, includeKeys).toString(2)
+        withContext(Dispatchers.IO) {
+            app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error("Cannot write the file")
+        }
+        message.value = if (includeKeys) "Settings exported. The file has your Smart Life keys: keep it private." else "Settings exported"
+    }
+
+    /** Reads settings from [uri] and applies them now. */
+    fun importSettings(uri: android.net.Uri) = run {
+        val app = getApplication<Application>()
+        val text = withContext(Dispatchers.IO) {
+            app.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: error("Cannot read the file")
+        }
+        val json = runCatching { org.json.JSONObject(text) }.getOrElse { throw IllegalArgumentException("Not a Gundil settings file") }
+        val summary = SettingsBackup.import(app, json)
+        emergencyNumber.value = settings.emergencyNumber
+        includePreReleases.value = settings.includePreReleases
+        settings.selectedCircleId?.let { selectedId.value = it }
+        if (sharing.value != settings.sharingEnabled) {
+            sharing.value = settings.sharingEnabled
+            repo.setSharing(settings.sharingEnabled)
+            if (settings.sharingEnabled) LocationService.start(app) else LocationService.stop(app)
+        }
+        LocationService.powerSettingChanged(app)
+        settingsVersion.value++
+        message.value = "Settings imported: ${summary.rules} Smart Life rules" +
+            if (summary.hasKeys) "" else ". Connect Smart Life again (no keys in the file)."
+    }
+
+    /** Changes when settings are imported, so screens re-read local settings. */
+    val settingsVersion = MutableStateFlow(0)
 
     fun setEmergencyNumber(n: String) { emergencyNumber.value = n; settings.emergencyNumber = n }
 

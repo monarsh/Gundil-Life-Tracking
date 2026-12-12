@@ -38,6 +38,9 @@ import com.gundil.lifetracking.location.LocationStatus
 import com.gundil.lifetracking.location.PowerPolicy
 import com.gundil.lifetracking.location.SaverSetting
 import androidx.compose.material3.FilterChip
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Checkbox
 import com.gundil.lifetracking.ui.components.timeAgo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,7 +78,8 @@ fun SettingsScreen(vm: MainViewModel, onSmartHome: () -> Unit = {}) {
         LocationStatusSection()
 
         HorizontalDivider()
-        BatterySaverSection()
+        val version by vm.settingsVersion.collectAsState()
+        androidx.compose.runtime.key(version) { BatterySaverSection() }
 
         HorizontalDivider()
         Text("Emergency", style = MaterialTheme.typography.titleMedium)
@@ -92,6 +96,9 @@ fun SettingsScreen(vm: MainViewModel, onSmartHome: () -> Unit = {}) {
 
         HorizontalDivider()
         Text(if (vm.repo.isDemo) "Mode: Demo (offline, simulated circle)" else "Mode: Live (Firebase)", style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
+        BackupSection(vm)
+
         HorizontalDivider()
         UpdateSection(vm)
         OutlinedButton(onClick = { vm.signOut() }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
@@ -123,6 +130,34 @@ private fun LocationStatusSection() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { LocationService.refresh(context) }) { Text("Send my location now") }
         if (!checks.batteryUnrestricted) OutlinedButton(onClick = { LocationChecks.openBatterySettings(context) }) { Text("Battery settings") }
+    }
+}
+
+@Composable
+private fun BackupSection(vm: MainViewModel) {
+    var includeKeys by remember { mutableStateOf(true) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { vm.exportSettings(it, includeKeys) }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { vm.importSettings(it) }
+    }
+    Text("Backup", style = MaterialTheme.typography.titleMedium)
+    Text("Export all settings to a file, or import them on a new or reset phone. " +
+        "Includes emergency number, sharing, battery saver, updates and Smart Life rules. " +
+        "Circles and places are in your account: sign in to get them.", style = MaterialTheme.typography.bodySmall)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(includeKeys, { includeKeys = it })
+        Text("Include Smart Life keys (keep the file private)", style = MaterialTheme.typography.bodyMedium)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = {
+            val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+            exporter.launch("gundil-settings-$day.json")
+        }) { Text("Export settings") }
+        OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
+            Text("Import settings")
+        }
     }
 }
 
