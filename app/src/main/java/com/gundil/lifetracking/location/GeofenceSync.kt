@@ -20,7 +20,8 @@ object GeofenceSync {
 
     @SuppressLint("MissingPermission")
     fun sync(context: Context, places: List<Place>) {
-        val key = places.joinToString { "${it.id}:${it.lat}:${it.lng}:${it.radiusM}" }
+        // Name is in the geofence id (used in alert text), so a rename must re-register too.
+        val key = places.joinToString { "${it.id}:${it.name}:${it.lat}:${it.lng}:${it.radiusM}" }
         if (key == lastKey) return
         lastKey = key
         val client = LocationServices.getGeofencingClient(context)

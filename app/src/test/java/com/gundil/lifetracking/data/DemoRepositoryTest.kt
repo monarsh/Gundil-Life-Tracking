@@ -58,6 +58,17 @@ class DemoRepositoryTest {
         assertTrue(repo.places("family").first().none { it.name == "Gym" })
     }
 
+    @Test fun placeUpdateKeepsId() = runTest {
+        val home = repo.places("family").first().first()
+        repo.updatePlace("family", home.copy(name = "Rumah", radiusM = 300f))
+        val after = repo.places("family").first()
+        assertEquals(2, after.size)
+        val edited = after.first { it.id == home.id }
+        assertEquals("Rumah", edited.name)
+        assertEquals(300f, edited.radiusM)
+        assertEquals(home.lat, edited.lat, 0.0)
+    }
+
     @Test fun alertsNewestFirst() = runTest {
         repo.postAlert(AlertType.SOS, "help")
         val alerts = repo.alerts("family").first()

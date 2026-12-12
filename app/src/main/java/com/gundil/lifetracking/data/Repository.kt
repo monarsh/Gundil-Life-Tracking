@@ -23,6 +23,7 @@ interface Repository {
     fun alerts(circleId: String): Flow<List<Alert>>
 
     suspend fun addPlace(circleId: String, place: Place)
+    suspend fun updatePlace(circleId: String, place: Place)
     suspend fun removePlace(circleId: String, placeId: String)
 
     suspend fun publishLocation(location: MyLocation)

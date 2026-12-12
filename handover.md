@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.23` (versionCode 23). Tag `v1.0.0-alpha.23` (made by CI). Pre-release.
+- `1.0.0-alpha.24` (versionCode 24). Tag `v1.0.0-alpha.24` (made by CI). Pre-release.
+- alpha.24: editable places. `Repository.updatePlace` (Firebase: merge name/lat/lng/radiusM on `circles/{cid}/places/{id}`; rules already allow member writes). `MainViewModel.updatePlace` also renames `placeName` in Smart Life rules with that place id. `PlacesScreen`: shared `PlaceDialog` for add/edit, position Keep / My location / Map centre; delete confirm. `GeofenceSync` key now includes the name (geofence id holds it). Test: `DemoRepositoryTest.placeUpdateKeepsId`.
+- Earlier: `v1.0.0-alpha.23` (Tuya switch names).
 - alpha.23: Tuya switch names. `TuyaClient.switches(deviceId)` -> `TuyaSwitch(code, name)`: Boolean functions from `/v1.0/devices/{id}/functions`; name = custom channel name from `GET /v1.0/devices/{id}/multiple-names` (best effort; endpoint not confirmed with a real account) > function `name` > code made readable (`TuyaClient.switchName`). `SmartAction.switchName` stored; empty for one-switch devices. Rule dialog: Switch picker by name; manual code field only if the list fails. Tests: `SwitchNameTest`.
 - Earlier: `v1.0.0-alpha.22` (power modes, battery saver).
 - alpha.22: power management. `location/PowerPolicy.kt`: `PowerMode` {DRIVING high accuracy 10 s, MOVING balanced 30 s, STILL 3 min, SAVER_MOVING 2 min, SAVER_STILL 10 min}, each with PublishGate min move and heartbeat (still 10 min, saver still 20 min). `MotionState`: still after 5 min within max(60 m, accuracy); driving = speed > 6.7 m/s in last 3 min. `PowerPolicy.saverOn`: charging = off; setting ON/OFF; AUTO = system power save or battery <= 20%. `LocationService.applyPowerMode` re-requests updates only on mode change; listens to power-save and charger broadcasts; saver uses setMaxUpdateDelayMillis batching. Setting `Settings.batterySaver` (Settings > Battery saver); `LocationService.powerSettingChanged`. Members listener only for circles with an enabled ALL_AWAY rule (`SmartHome.allAwayCircles`, updated by `SmartHomeStore.rules` setter). Tests: `PowerPolicyTest`.
@@ -134,7 +136,7 @@
 - User guide: `docs/smart-life.md`. Not tested with a real Tuya account (no keys in this session). Endpoints openapi-sg.iotbing.com and openapi.tuyaeu.com answer (checked with curl).
 
 ## Tests
-- App: `./gradlew testDebugUnitTest` (78 tests incl. SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (79 tests incl. SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).

@@ -170,6 +170,11 @@ class FirebaseRepository : Repository {
         db.collection("circles").document(circleId).collection("places").add(place.copy(id = "")).await()
     }
 
+    override suspend fun updatePlace(circleId: String, place: Place) {
+        db.collection("circles").document(circleId).collection("places").document(place.id)
+            .set(mapOf("name" to place.name, "lat" to place.lat, "lng" to place.lng, "radiusM" to place.radiusM), SetOptions.merge()).await()
+    }
+
     override suspend fun removePlace(circleId: String, placeId: String) {
         db.collection("circles").document(circleId).collection("places").document(placeId).delete().await()
     }

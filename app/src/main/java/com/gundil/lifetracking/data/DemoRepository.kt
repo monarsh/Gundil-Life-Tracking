@@ -135,6 +135,10 @@ class DemoRepository : Repository {
         places.update { it + (circleId to it[circleId].orEmpty() + place.copy(id = UUID.randomUUID().toString())) }
     }
 
+    override suspend fun updatePlace(circleId: String, place: Place) {
+        places.update { it + (circleId to it[circleId].orEmpty().map { p -> if (p.id == place.id) place else p }) }
+    }
+
     override suspend fun removePlace(circleId: String, placeId: String) {
         places.update { it + (circleId to it[circleId].orEmpty().filterNot { p -> p.id == placeId }) }
     }

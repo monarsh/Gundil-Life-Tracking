@@ -14,6 +14,7 @@ import com.gundil.lifetracking.data.Place
 import com.gundil.lifetracking.data.ServiceLocator
 import com.gundil.lifetracking.data.Settings
 import com.gundil.lifetracking.location.LocationService
+import com.gundil.lifetracking.smarthome.SmartHomeStore
 import com.gundil.lifetracking.BuildConfig
 import com.gundil.lifetracking.update.AppRelease
 import com.gundil.lifetracking.update.SemVer
@@ -90,6 +91,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val c = circle.value ?: error("Join or create a circle first")
         repo.addPlace(c.id, Place(name = name, lat = lat, lng = lng, radiusM = radius))
         message.value = "Place \"$name\" saved"
+    }
+    fun updatePlace(place: Place) = run {
+        val c = circle.value ?: error("Join or create a circle first")
+        repo.updatePlace(c.id, place)
+        // Smart Life rules match by place id; keep their shown name in step.
+        val store = SmartHomeStore(getApplication())
+        val rules = store.rules
+        if (rules.any { it.placeId == place.id && it.placeName != place.name })
+            store.rules = rules.map { if (it.placeId == place.id) it.copy(placeName = place.name) else it }
+        message.value = "Place \"${place.name}\" updated"
     }
     fun removePlace(id: String) = run { circle.value?.let { repo.removePlace(it.id, id) } }
 
