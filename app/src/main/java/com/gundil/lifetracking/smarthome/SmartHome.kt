@@ -7,6 +7,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.gundil.lifetracking.R
 import com.gundil.lifetracking.data.Alert
+import com.gundil.lifetracking.data.Member
+import com.gundil.lifetracking.data.Place
 import com.gundil.lifetracking.location.Notifications
 import com.gundil.lifetracking.location.SeenIds
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,7 @@ object SmartHome {
     private val seen = SeenIds()
     private val lock = Mutex()
     private var client: Pair<TuyaConfig, TuyaClient>? = null
+    private val away = EdgeTracker()
 
     fun onAlerts(context: Context, circleId: String, alerts: List<Alert>) {
         val store = SmartHomeStore(context)
@@ -42,6 +45,26 @@ object SmartHome {
                     val why = alert.message
                     if (rule.ask) askFirst(context, rule, why) else scope.launch { run(context, rule, why) }
                 }
+            }
+        }
+    }
+
+    /**
+     * ALL_AWAY rules: runs once when the chosen members go from "someone at the place" to
+     * "all away". Called with every member location update.
+     */
+    fun onMembers(context: Context, circleId: String, places: List<Place>, members: List<Member>) {
+        val store = SmartHomeStore(context)
+        if (store.config == null) return
+        val now = System.currentTimeMillis()
+        store.rules.filter { it.circleId == circleId && it.trigger == RuleTrigger.ALL_AWAY }.forEach { rule ->
+            val place = places.firstOrNull { it.id == rule.placeId }
+            if (!rule.enabled || place == null) { away.forget(rule.id); return@forEach }
+            val allAway = Presence.allAway(rule, place, members, now)
+            if (away.turnedTrue(rule.id, allAway) && now - store.lastRunAt(rule.id) >= RuleMatcher.COOLDOWN_MS) {
+                store.markRun(rule.id, now)
+                val why = rule.summary
+                if (rule.ask) askFirst(context, rule, why) else scope.launch { run(context, rule, why) }
             }
         }
     }

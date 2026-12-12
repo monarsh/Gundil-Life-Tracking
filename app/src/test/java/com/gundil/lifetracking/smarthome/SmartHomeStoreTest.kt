@@ -1,7 +1,6 @@
 package com.gundil.lifetracking.smarthome
 
 import androidx.test.core.app.ApplicationProvider
-import com.gundil.lifetracking.data.AlertType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -15,7 +14,7 @@ class SmartHomeStoreTest {
     private val store = SmartHomeStore(ApplicationProvider.getApplicationContext())
 
     @Test fun rulesRoundTrip() {
-        val r = SmartRule("r1", "c1", "p1", "Home", setOf("u1", "u2"), listOf("A", "B"), AlertType.LEAVE,
+        val r = SmartRule("r1", "c1", "p1", "Home", setOf("u1", "u2"), listOf("A", "B"), RuleTrigger.ALL_AWAY,
             SmartAction(ActionKind.SWITCH, "d1", "Porch light", "switch_2", false), ask = true, enabled = false)
         store.rules = listOf(r)
         assertEquals(listOf(r), store.rules)

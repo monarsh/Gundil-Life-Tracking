@@ -23,6 +23,15 @@ Open an autogate or turn on switches when a circle member arrives at (or leaves)
 2. Gundil app: Refresh devices, then Add rule: Arrives > Home > members > Run scene "Open gate".
 3. Tap Test now to check.
 
+## All away (close gate, turn off switches)
+1. Smart Life app: make a Tap-to-Run scene, for example "Close gate" or "All lights off".
+2. Gundil app: Add rule > All away > Home > tick 1, 2 or 3 members (none ticked = every member).
+3. Then: Run scene "Close gate", or Switch > Turn off.
+- The rule runs once, when the last chosen member leaves. It uses member locations, not one geofence alert.
+- A member is home inside the place radius, away beyond radius + 50 m (or + GPS accuracy). Between the two, the rule waits.
+- A phone with no location for 30 minutes, or with sharing paused, counts as away.
+- After the app starts, the first check only learns the state. It does not run the action.
+
 ## Safety
 - One run per rule every 5 minutes. Alerts older than 3 minutes are ignored.
 - "Ask first" shows a notification with a Run button instead of running at once.

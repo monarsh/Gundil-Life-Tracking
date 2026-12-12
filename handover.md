@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.19` (versionCode 19). Tag `v1.0.0-alpha.19` (made by CI). Pre-release.
+- `1.0.0-alpha.20` (versionCode 20). Tag `v1.0.0-alpha.20` (made by CI). Pre-release.
+- alpha.20: Smart Life trigger ALL_AWAY ("All away").
+- Earlier: `v1.0.0-alpha.19` (Smart Life automation).
 - alpha.19: Smart Life (Tuya) automation. See section "Smart Life (alpha.19)".
 - Earlier: `v1.0.0-alpha.18` (emergency number empty).
 - Earlier: `v1.0.0-alpha.17` (self update).
@@ -122,10 +124,11 @@
 - `smarthome/SmartHomeStore.kt`: SharedPreferences `gundil_smarthome`: keys, home cache, rules, last run, log (20). Local only.
 - `smarthome/SmartHome.kt`: `LocationService.watchCircles` calls `onAlerts` for each circle feed (own alerts too). Runs action on IO, posts result notification and log. Ask mode: notification with Run button -> `SmartActionReceiver`.
 - UI: Settings > "Smart Life automation" -> route `smarthome` (`ui/screens/SmartHomeScreen.kt`): connect form, rules list (enable, Test now, Delete), Add rule dialog, recent runs.
+- alpha.20: `RuleTrigger` enum {ARRIVE, LEAVE, ALL_AWAY} replaces AlertType in rules (stored names unchanged). ALL_AWAY: `SmartHome.onMembers` runs on each members update (LocationService feed now includes members). `Presence.state`: HOME within radius, AWAY beyond radius + max(50 m, accuracy), EDGE between; no location, paused or older than 30 min = AWAY. `Presence.allAway`: false if anyone HOME, null if anyone EDGE, else true. `EdgeTracker` fires on false->true only; first value after start sets state only. Cooldown 5 min applies. Tests: `PresenceTest`.
 - User guide: `docs/smart-life.md`. Not tested with a real Tuya account (no keys in this session). Endpoints openapi-sg.iotbing.com and openapi.tuyaeu.com answer (checked with curl).
 
 ## Tests
-- App: `./gradlew testDebugUnitTest` (61 tests, incl. TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (tests incl. PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).

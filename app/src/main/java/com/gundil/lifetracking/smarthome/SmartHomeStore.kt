@@ -1,7 +1,6 @@
 package com.gundil.lifetracking.smarthome
 
 import android.content.Context
-import com.gundil.lifetracking.data.AlertType
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -65,7 +64,7 @@ class SmartHomeStore(context: Context) {
             return SmartRule(
                 id = o.getString("id"), circleId = o.getString("circleId"), placeId = o.getString("placeId"),
                 placeName = o.getString("placeName"), memberUids = strings("memberUids").toSet(), memberNames = strings("memberNames"),
-                trigger = AlertType.valueOf(o.optString("trigger", AlertType.ARRIVE.name)), ask = o.optBoolean("ask"),
+                trigger = RuleTrigger.valueOf(o.optString("trigger", RuleTrigger.ARRIVE.name)), ask = o.optBoolean("ask"),
                 enabled = o.optBoolean("enabled", true),
                 action = SmartAction(ActionKind.valueOf(a.getString("kind")), a.getString("targetId"), a.getString("targetName"),
                     a.optString("code", "switch_1"), a.optBoolean("value", true)),

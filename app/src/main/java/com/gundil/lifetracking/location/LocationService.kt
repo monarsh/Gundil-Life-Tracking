@@ -25,6 +25,7 @@ import com.gundil.lifetracking.data.ChatMessage
 import com.gundil.lifetracking.data.Circle
 import com.gundil.lifetracking.data.AlertType
 import com.gundil.lifetracking.data.Place
+import com.gundil.lifetracking.data.Member
 import com.gundil.lifetracking.data.MyLocation
 import com.gundil.lifetracking.data.ServiceLocator
 import com.gundil.lifetracking.smarthome.SmartHome
@@ -108,7 +109,7 @@ class LocationService : LifecycleService() {
             .addOnFailureListener { e -> LocationStatus.update { s -> s.copy(lastError = "No fix: ${e.message}") } }
     }
 
-    private class CircleFeed(val circle: Circle, val places: List<Place>, val alerts: List<Alert>, val messages: List<ChatMessage>)
+    private class CircleFeed(val circle: Circle, val places: List<Place>, val alerts: List<Alert>, val messages: List<ChatMessage>, val members: List<Member>)
 
     /**
      * Keeps geofences in sync and shows alert and chat notifications on the device.
@@ -120,7 +121,7 @@ class LocationService : LifecycleService() {
             repo.circles().flatMapLatest { circles ->
                 if (circles.isEmpty()) flowOf(emptyList())
                 else combine(circles.map { c ->
-                    combine(repo.places(c.id), repo.alerts(c.id), repo.messages(c.id)) { p, a, m -> CircleFeed(c, p, a, m) }
+                    combine(repo.places(c.id), repo.alerts(c.id), repo.messages(c.id), repo.members(c.id)) { p, a, m, ms -> CircleFeed(c, p, a, m, ms) }
                 }) { it.toList() }
             }.collect { feeds ->
                 GeofenceSync.sync(this@LocationService, feeds.flatMap { it.places })
@@ -132,6 +133,7 @@ class LocationService : LifecycleService() {
                 feeds.forEach { f ->
                     // Smart Life rules see every new alert, also this phone's own arrivals.
                     SmartHome.onAlerts(this@LocationService, f.circle.id, f.alerts)
+                    SmartHome.onMembers(this@LocationService, f.circle.id, f.places, f.members)
                     f.alerts.filter { it.createdAt >= startedAt && it.fromUid != me }.forEach { a ->
                         val sos = a.type == AlertType.SOS.name
                         Notifications.showOnce(this@LocationService, a.id,

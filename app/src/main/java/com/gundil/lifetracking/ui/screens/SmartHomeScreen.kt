@@ -38,11 +38,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.gundil.lifetracking.data.AlertType
 import com.gundil.lifetracking.smarthome.ActionKind
 import com.gundil.lifetracking.smarthome.SmartAction
 import com.gundil.lifetracking.smarthome.SmartHome
 import com.gundil.lifetracking.smarthome.SmartHomeStore
+import com.gundil.lifetracking.smarthome.RuleTrigger
 import com.gundil.lifetracking.smarthome.SmartRule
 import com.gundil.lifetracking.smarthome.TuyaConfig
 import com.gundil.lifetracking.smarthome.TuyaRegion
@@ -176,7 +176,7 @@ private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: (
     val devices = remember { store.devices }
     val scenes = remember { store.scenes }
     var placeId by remember { mutableStateOf(places.firstOrNull()?.id) }
-    var trigger by remember { mutableStateOf(AlertType.ARRIVE) }
+    var trigger by remember { mutableStateOf(RuleTrigger.ARRIVE) }
     var who by remember { mutableStateOf(setOf<String>()) }
     var kind by remember { mutableStateOf(if (scenes.isNotEmpty()) ActionKind.SCENE else ActionKind.SWITCH) }
     var sceneId by remember { mutableStateOf(scenes.firstOrNull()?.id) }
@@ -208,11 +208,18 @@ private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: (
                 if (places.isEmpty()) Text("Add a place in the Places tab first.", color = MaterialTheme.colorScheme.error)
                 Text("Circle: ${circle?.name.orEmpty()}", style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(trigger == AlertType.ARRIVE, { trigger = AlertType.ARRIVE }, { Text("Arrives") })
-                    FilterChip(trigger == AlertType.LEAVE, { trigger = AlertType.LEAVE }, { Text("Leaves") })
+                    FilterChip(trigger == RuleTrigger.ARRIVE, { trigger = RuleTrigger.ARRIVE }, { Text("Arrives") })
+                    FilterChip(trigger == RuleTrigger.LEAVE, { trigger = RuleTrigger.LEAVE }, { Text("Leaves") })
+                    FilterChip(trigger == RuleTrigger.ALL_AWAY, { trigger = RuleTrigger.ALL_AWAY }, { Text("All away") })
                 }
+                Text(when (trigger) {
+                    RuleTrigger.ARRIVE -> "Runs when one chosen member enters the place."
+                    RuleTrigger.LEAVE -> "Runs when one chosen member leaves the place."
+                    RuleTrigger.ALL_AWAY -> "Runs once when the last chosen member leaves, so none of them is at the place. " +
+                        "A phone with no recent location counts as away."
+                }, style = MaterialTheme.typography.bodySmall)
                 Picker("Place", places, place, { it.name }) { placeId = it.id }
-                Text("Who (none selected = anyone)", style = MaterialTheme.typography.labelLarge)
+                Text(if (trigger == RuleTrigger.ALL_AWAY) "Who (none selected = every member)" else "Who (none selected = anyone)", style = MaterialTheme.typography.labelLarge)
                 members.forEach { m ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(m.uid in who, { c -> who = if (c) who + m.uid else who - m.uid })
