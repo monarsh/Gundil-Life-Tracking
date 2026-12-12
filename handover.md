@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.29` (versionCode 29). Tag `v1.0.0-alpha.29` (made by CI). Pre-release.
+- `1.0.0-alpha.30` (versionCode 30). Tag `v1.0.0-alpha.30` (made by CI). Pre-release.
+- alpha.30: export file name `gundil-lifetracking-settings-YYYYMMDD.json` (user request). File format unchanged (`format` stays "gundil-settings").
+- Earlier: `v1.0.0-alpha.29` (no switch text box).
 - alpha.29: user asked again to remove the switch text box. The last one was the "Switch code" fallback (shown when `switches()` failed or was empty). Now: error text + Retry (`switchRetry` re-runs the load). Save for a SWITCH rule needs a loaded switch, or the same device as the saved rule. Picker shows names only (no code). No text fields remain in the rule dialog.
 - Earlier: `v1.0.0-alpha.28` (switch names only from Smart Life).
 - alpha.28: user confirmed switch names from Tuya are now correct (alpha.26 fix works). User asked to remove the editable switch name: field removed; name always from `TuyaClient.ruleSwitchName(switches, code)`. "Refresh devices" re-reads switches for each SWITCH rule device and updates `switchName` and `targetName` in rules.

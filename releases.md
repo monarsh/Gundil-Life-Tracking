@@ -35,3 +35,4 @@ None yet.
 - v1.0.0-alpha.27 — Export and import all settings (Settings > Backup). One JSON file with emergency number, sharing, battery saver, update options, selected circle and Smart Life (keys, devices, scenes, rules). Smart Life keys are optional in the file. Circles and places stay in your Firebase account.
 - v1.0.0-alpha.28 — Switch names come only from Smart Life: the "Switch name" field is removed. Refresh devices also updates device and switch names in saved rules.
 - v1.0.0-alpha.29 — Rule dialog has no switch text box. The "Switch code" box (shown when switches did not load) is replaced by a message and a Retry button. The switch picker shows names only.
+- v1.0.0-alpha.30 — Export file name is now `gundil-lifetracking-settings-YYYYMMDD.json`. Import still accepts any file name.

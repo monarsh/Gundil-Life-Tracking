@@ -153,7 +153,7 @@ private fun BackupSection(vm: MainViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = {
             val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-            exporter.launch("gundil-settings-$day.json")
+            exporter.launch("gundil-lifetracking-settings-$day.json")
         }) { Text("Export settings") }
         OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) {
             Text("Import settings")
