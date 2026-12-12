@@ -35,10 +35,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.KeyboardType
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import com.gundil.lifetracking.data.Place
 import com.gundil.lifetracking.ui.MainViewModel
 import com.gundil.lifetracking.ui.components.MapController
+
+/** Android geofences need about 100 m to work well. */
+private const val MIN_RADIUS = 100
+private const val SLIDER_MAX = 1000
+private const val MAX_RADIUS = 5000
 
 /** Where a new or edited place gets its position. */
 private enum class PlaceSpot(val label: String) { KEEP("Keep"), ME("My location"), MAP("Map centre") }
@@ -107,6 +117,9 @@ private fun PlaceDialog(
 ) {
     var name by remember { mutableStateOf(place?.name.orEmpty()) }
     var radius by remember { mutableFloatStateOf(place?.radiusM ?: 150f) }
+    var radiusText by remember { mutableStateOf(radius.toInt().toString()) }
+    val typed = radiusText.toIntOrNull()
+    val radiusOk = typed != null && typed in MIN_RADIUS..MAX_RADIUS
     val me = vm.members.value.firstOrNull { it.uid == vm.user.value?.uid && it.hasLocation }
     val center = mapController.center()
     val spots = buildList {
@@ -121,8 +134,19 @@ private fun PlaceDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name (e.g. Home)") }, singleLine = true)
-                Text("Radius: ${radius.toInt()} m")
-                Slider(radius, { radius = it }, valueRange = 100f..1000f)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Slider(radius.coerceIn(MIN_RADIUS.toFloat(), SLIDER_MAX.toFloat()),
+                        { radius = (it / 10).roundToInt() * 10f; radiusText = radius.toInt().toString() },
+                        Modifier.weight(1f), valueRange = MIN_RADIUS.toFloat()..SLIDER_MAX.toFloat())
+                    OutlinedTextField(radiusText, { t ->
+                        radiusText = t.filter { it.isDigit() }.take(4)
+                        radiusText.toIntOrNull()?.takeIf { it in MIN_RADIUS..MAX_RADIUS }?.let { radius = it.toFloat() }
+                    }, Modifier.width(110.dp), label = { Text("Radius") }, suffix = { Text("m") }, singleLine = true,
+                        isError = !radiusOk, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+                Text(if (radiusOk) "Slider: $MIN_RADIUS–$SLIDER_MAX m. Type up to $MAX_RADIUS m."
+                    else "Enter $MIN_RADIUS–$MAX_RADIUS m.", style = MaterialTheme.typography.bodySmall,
+                    color = if (radiusOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
                 Text("Position", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     spots.forEach { s -> FilterChip(spot == s, { spot = s }, { Text(s.label) }) }
@@ -136,7 +160,7 @@ private fun PlaceDialog(
             }
         },
         confirmButton = {
-            Button(enabled = name.isNotBlank() && spot != null, onClick = {
+            Button(enabled = name.isNotBlank() && spot != null && radiusOk, onClick = {
                 val (lat, lng) = when (spot!!) {
                     PlaceSpot.KEEP -> place!!.lat to place.lng
                     PlaceSpot.ME -> me!!.lat to me.lng

@@ -8,6 +8,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.gundil.lifetracking.ui.screens.PlacesScreen
+import com.gundil.lifetracking.ui.components.MapController
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gundil.lifetracking.ui.screens.AuthScreen
@@ -51,6 +55,22 @@ class ScreensTest {
         compose.onNodeWithText("Family").assertExists()
         compose.onNodeWithText("GUNDIL").assertExists()
         compose.onNodeWithText("Join").assertIsNotEnabled()
+    }
+
+    @Test fun placeRadiusFromNumberInput() {
+        val vm = vm()
+        compose.setContent { GundilTheme { PlacesScreen(vm, MapController()) } }
+        vm.signIn("ali@example.com", "secret1")
+        compose.waitUntil(5_000) { vm.places.value.isNotEmpty() }
+        compose.onNodeWithContentDescription("Edit Home").performClick()
+        compose.onNodeWithText("Edit place").assertExists()
+        val field = compose.onNodeWithText("Radius")
+        field.performTextClearance(); field.performTextInput("50")
+        compose.onNodeWithText("Enter 100–5000 m.").assertExists()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        field.performTextClearance(); field.performTextInput("2500")
+        compose.onNodeWithText("Save").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { vm.places.value.firstOrNull { it.name == "Home" }?.radiusM == 2500f }
     }
 
     @Test fun settingsScreenShowsDemoModeAndVersion() {
