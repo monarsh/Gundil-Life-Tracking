@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/logo.png" alt="Gundil Life Tracking" width="440"></p>
+
 # Gundil Life Tracking
 
 Family location-sharing app for Android. Kotlin + Jetpack Compose.

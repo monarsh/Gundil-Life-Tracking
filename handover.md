@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.20` (versionCode 20). Tag `v1.0.0-alpha.20` (made by CI). Pre-release.
+- `1.0.0-alpha.21` (versionCode 21). Tag `v1.0.0-alpha.21` (made by CI). Pre-release.
+- alpha.21: new logo and icon. Sources `docs/brand/icon.svg`, `docs/brand/logo.svg` (PNG exports next to them). Android: `drawable/ic_launcher_background.xml` (gradient #00C9A7 -> #3D5AFE), `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml` (themed icon), `app_logo.xml` (full rounded icon, used on AuthScreen), `ic_notification.xml`. Change the SVG and the XML together. AuthScreen now scrolls (verticalScroll); ScreensTest uses performScrollTo and waits for the exact demo user.
+- Earlier: `v1.0.0-alpha.20` (Smart Life All away).
 - alpha.20: Smart Life trigger ALL_AWAY ("All away").
 - Earlier: `v1.0.0-alpha.19` (Smart Life automation).
 - alpha.19: Smart Life (Tuya) automation. See section "Smart Life (alpha.19)".

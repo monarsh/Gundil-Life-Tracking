@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,8 +37,9 @@ class ScreensTest {
 
         compose.onNodeWithText("Email").performTextInput("siti@example.com")
         compose.onNodeWithText("Password").performTextInput("secret1")
-        compose.onNodeWithText("Sign in").assertIsEnabled().performClick()
-        compose.waitUntil(5_000) { vm.user.value != null }
+        compose.onNodeWithText("Sign in").assertIsEnabled().performScrollTo().performClick()
+        // Demo backend is shared between tests: wait for this sign-in, not an earlier one.
+        compose.waitUntil(5_000) { vm.user.value?.name == "Siti" }
         assertEquals("Siti", vm.user.value?.name)
     }
 

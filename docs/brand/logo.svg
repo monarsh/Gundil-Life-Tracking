@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 120" width="880" height="240">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00C9A7"/><stop offset="1" stop-color="#3D5AFE"/></linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00BFA5"/><stop offset="1" stop-color="#304FFE"/></linearGradient>
+    <linearGradient id="txt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00A88F"/><stop offset="1" stop-color="#3D5AFE"/></linearGradient>
+  </defs>
+  <g transform="translate(6,6)">
+    <rect width="108" height="108" rx="24" fill="url(#bg)"/>
+    <path d="M27,30 A32,32 0 0 1 36,19" fill="none" stroke="#FFF" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+    <path d="M81,30 A32,32 0 0 0 72,19" fill="none" stroke="#FFF" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="54" cy="86" rx="11" ry="2.6" fill="#000" fill-opacity="0.18"/>
+    <path d="M54,84 C54,84 32,62 32,47 A22,22 0 1 1 76,47 C76,62 54,84 54,84 Z" fill="#FFF"/>
+    <circle cx="54" cy="47" r="12" fill="none" stroke="url(#ring)" stroke-width="3.6"/>
+    <circle cx="54" cy="35" r="4.6" fill="#FF6E40" stroke="#FFF" stroke-width="1.6"/>
+    <circle cx="64.4" cy="53" r="4.6" fill="#FFC400" stroke="#FFF" stroke-width="1.6"/>
+    <circle cx="43.6" cy="53" r="4.6" fill="#2979FF" stroke="#FFF" stroke-width="1.6"/>
+    <path d="M54,51.6 C49.6,48.3 48,46.3 48,44.4 A2.95,2.95 0 0 1 54,43.6 A2.95,2.95 0 0 1 60,44.4 C60,46.3 58.4,48.3 54,51.6 Z" fill="#FF4F6D"/>
+  </g>
+  <text x="134" y="66" font-family="Poppins, 'Segoe UI', Roboto, Arial, sans-serif" font-size="50" font-weight="800" fill="url(#txt)" letter-spacing="-1">Gundil</text>
+  <text x="137" y="96" font-family="Poppins, 'Segoe UI', Roboto, Arial, sans-serif" font-size="21" font-weight="600" fill="#5F6B7A" letter-spacing="5">LIFE TRACKING</text>
+</svg>

@@ -14,7 +14,10 @@ import androidx.compose.material.icons.filled.Diversity3
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -42,12 +45,13 @@ fun AuthScreen(vm: MainViewModel) {
     var password by rememberSaveable { mutableStateOf("") }
     val busy by vm.busy.collectAsState()
 
+    // Scrolls so the buttons stay reachable on small screens and with the keyboard open.
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Filled.Diversity3, null, Modifier.size(88.dp), tint = MaterialTheme.colorScheme.primary)
+        Image(painterResource(R.drawable.app_logo), contentDescription = null, modifier = Modifier.size(104.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyMedium)
         if (vm.repo.isDemo) {
