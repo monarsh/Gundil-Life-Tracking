@@ -213,11 +213,12 @@ private fun RuleDialog(vm: MainViewModel, store: SmartHomeStore, rule: SmartRule
     var switchName by remember { mutableStateOf(a0?.switchName.orEmpty()) }
     var switches by remember { mutableStateOf<List<TuyaSwitch>>(emptyList()) }
     var loadingSwitches by remember { mutableStateOf(false) }
+    var switchRetry by remember { mutableStateOf(0) }
     var on by remember { mutableStateOf(a0?.value ?: true) }
     var ask by remember { mutableStateOf(rule?.ask ?: false) }
     fun suggestName(list: List<TuyaSwitch>, c: String) = TuyaClient.ruleSwitchName(list, c)
 
-    LaunchedEffect(deviceId, kind) {
+    LaunchedEffect(deviceId, kind, switchRetry) {
         switches = emptyList()
         val d = deviceId ?: return@LaunchedEffect
         val cfg = store.config ?: return@LaunchedEffect
@@ -278,12 +279,16 @@ private fun RuleDialog(vm: MainViewModel, store: SmartHomeStore, rule: SmartRule
                     Picker("Device", devices, devices.firstOrNull { it.id == deviceId }, { it.name + if (it.online) "" else " (offline)" }) { deviceId = it.id }
                     when {
                         loadingSwitches -> Text("Loading switches…", style = MaterialTheme.typography.bodySmall)
-                        switches.size > 1 -> Picker("Switch", switches, switches.firstOrNull { it.code == code }, { it.name + " (${it.code})" }) {
+                        switches.size > 1 -> Picker("Switch", switches, switches.firstOrNull { it.code == code }, { it.name }) {
                             code = it.code
                             switchName = suggestName(switches, it.code)
                         }
-                        switches.size == 1 -> Text("Switch: ${switches.first().name} (${switches.first().code})", style = MaterialTheme.typography.bodySmall)
-                        else -> OutlinedTextField(code, { code = it }, label = { Text("Switch code (for example switch_1)") }, singleLine = true)
+                        switches.size == 1 -> Text("Switch: ${switches.first().name}", style = MaterialTheme.typography.bodySmall)
+                        else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Could not load switches." + if (switchName.isNotBlank()) " Saved: $switchName." else "",
+                                Modifier.weight(1f), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { switchRetry++ }) { Text("Retry") }
+                        }
                     }
                     Text("Device and switch names come from the Smart Life app. Rename them there.", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,7 +304,9 @@ private fun RuleDialog(vm: MainViewModel, store: SmartHomeStore, rule: SmartRule
         },
         confirmButton = {
             val sameCircle = rule == null || rule.circleId == circle?.id
-            TextButton(enabled = place != null && action != null && circle != null && sameCircle, onClick = {
+            val switchKnown = kind != ActionKind.SWITCH || switches.any { it.code == code } ||
+                (!loadingSwitches && a0?.kind == ActionKind.SWITCH && a0.targetId == deviceId)
+            TextButton(enabled = place != null && action != null && circle != null && sameCircle && switchKnown, onClick = {
                 val c = circle ?: return@TextButton
                 val p = place ?: return@TextButton
                 val a = action ?: return@TextButton
