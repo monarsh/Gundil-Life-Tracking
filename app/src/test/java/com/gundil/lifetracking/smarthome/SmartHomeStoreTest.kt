@@ -15,9 +15,16 @@ class SmartHomeStoreTest {
 
     @Test fun rulesRoundTrip() {
         val r = SmartRule("r1", "c1", "p1", "Home", setOf("u1", "u2"), listOf("A", "B"), RuleTrigger.ALL_AWAY,
-            SmartAction(ActionKind.SWITCH, "d1", "Porch light", "switch_2", false), ask = true, enabled = false)
+            SmartAction(ActionKind.SWITCH, "d1", "Porch light", "switch_2", false, "Garden"), ask = true, enabled = false)
         store.rules = listOf(r)
         assertEquals(listOf(r), store.rules)
+    }
+
+    @Test fun oldRuleWithoutSwitchNameGetsReadableName() {
+        val json = SmartHomeStore.ruleTo(SmartRule("r2", "c1", "p1", "Home", emptySet(), emptyList(),
+            action = SmartAction(ActionKind.SWITCH, "d1", "Lamp", "switch_2", true)))
+        json.getJSONObject("action").remove("switchName")
+        assertEquals("Switch 2", SmartHomeStore.ruleFrom(json).action.switchName)
     }
 
     @Test fun configSaveAndClear() {

@@ -32,6 +32,11 @@ Open an autogate or turn on switches when a circle member arrives at (or leaves)
 - A phone with no location for 30 minutes, or with sharing paused, counts as away.
 - After the app starts, the first check only learns the state. It does not run the action.
 
+## Switch names
+- Devices and switches show the names from the Smart Life app.
+- Multi-gang switch: name each switch in Smart Life (device > pencil icon > switch names), then add the rule.
+- No name in Smart Life: the app shows Tuya's name, or "Switch 1", "Switch 2".
+
 ## Safety
 - One run per rule every 5 minutes. Alerts older than 3 minutes are ignored.
 - "Ask first" shows a notification with a Run button instead of running at once.

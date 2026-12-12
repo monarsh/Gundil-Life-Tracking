@@ -44,7 +44,9 @@ import com.gundil.lifetracking.smarthome.SmartHome
 import com.gundil.lifetracking.smarthome.SmartHomeStore
 import com.gundil.lifetracking.smarthome.RuleTrigger
 import com.gundil.lifetracking.smarthome.SmartRule
+import com.gundil.lifetracking.smarthome.TuyaClient
 import com.gundil.lifetracking.smarthome.TuyaConfig
+import com.gundil.lifetracking.smarthome.TuyaSwitch
 import com.gundil.lifetracking.smarthome.TuyaRegion
 import com.gundil.lifetracking.ui.MainViewModel
 import kotlinx.coroutines.Dispatchers
@@ -182,23 +184,31 @@ private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: (
     var sceneId by remember { mutableStateOf(scenes.firstOrNull()?.id) }
     var deviceId by remember { mutableStateOf(devices.firstOrNull()?.id) }
     var code by remember { mutableStateOf("switch_1") }
-    var codes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var switches by remember { mutableStateOf<List<TuyaSwitch>>(emptyList()) }
+    var loadingSwitches by remember { mutableStateOf(false) }
     var on by remember { mutableStateOf(true) }
     var ask by remember { mutableStateOf(false) }
 
     LaunchedEffect(deviceId, kind) {
-        codes = emptyList()
+        switches = emptyList()
         val d = deviceId ?: return@LaunchedEffect
         val cfg = store.config ?: return@LaunchedEffect
         if (kind != ActionKind.SWITCH) return@LaunchedEffect
-        codes = withContext(Dispatchers.IO) { runCatching { cfg.client().switchCodes(d) }.getOrDefault(emptyList()) }
-        if (codes.isNotEmpty() && code !in codes) code = codes.first()
+        loadingSwitches = true
+        switches = withContext(Dispatchers.IO) { runCatching { cfg.client().switches(d) }.getOrDefault(emptyList()) }
+        loadingSwitches = false
+        if (switches.isNotEmpty() && switches.none { it.code == code }) code = switches.first().code
     }
 
     val place = places.firstOrNull { it.id == placeId }
     val action = when (kind) {
         ActionKind.SCENE -> scenes.firstOrNull { it.id == sceneId }?.let { SmartAction(ActionKind.SCENE, it.id, it.name) }
-        ActionKind.SWITCH -> devices.firstOrNull { it.id == deviceId }?.let { SmartAction(ActionKind.SWITCH, it.id, it.name, code.trim(), on) }
+        ActionKind.SWITCH -> devices.firstOrNull { it.id == deviceId }?.let { d ->
+            // One-switch device: the device name is enough. Multi-gang: add the switch name.
+            val name = if (switches.size > 1) switches.firstOrNull { it.code == code }?.name.orEmpty()
+                else if (switches.isEmpty()) TuyaClient.switchName(code.trim(), null, null) else ""
+            SmartAction(ActionKind.SWITCH, d.id, d.name, code.trim(), on, name)
+        }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -238,8 +248,12 @@ private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: (
                     Text("Best for an autogate: make a Tap-to-Run scene \"Open gate\" in Smart Life.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     Picker("Device", devices, devices.firstOrNull { it.id == deviceId }, { it.name + if (it.online) "" else " (offline)" }) { deviceId = it.id }
-                    if (codes.isNotEmpty()) Picker("Switch", codes, code, { it }) { code = it }
-                    else OutlinedTextField(code, { code = it }, label = { Text("Switch code") }, singleLine = true)
+                    when {
+                        loadingSwitches -> Text("Loading switches…", style = MaterialTheme.typography.bodySmall)
+                        switches.size > 1 -> Picker("Switch", switches, switches.firstOrNull { it.code == code }, { it.name }) { code = it.code }
+                        switches.size == 1 -> Text("Switch: ${switches.first().name}", style = MaterialTheme.typography.bodySmall)
+                        else -> OutlinedTextField(code, { code = it }, label = { Text("Switch code (for example switch_1)") }, singleLine = true)
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(on, { on = true }, { Text("Turn on") })
                         FilterChip(!on, { on = false }, { Text("Turn off") })

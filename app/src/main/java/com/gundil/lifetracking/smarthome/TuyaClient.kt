@@ -21,6 +21,8 @@ class TuyaException(val code: Int, message: String) : Exception(message)
 
 data class TuyaDevice(val id: String, val name: String, val online: Boolean)
 data class TuyaScene(val id: String, val name: String)
+/** One on/off channel of a device. [name] is the name set in Smart Life when there is one. */
+data class TuyaSwitch(val code: String, val name: String)
 data class TuyaHome(val homeId: String, val devices: List<TuyaDevice>, val scenes: List<TuyaScene>)
 
 /**
@@ -103,16 +105,28 @@ class TuyaClient(
         call("POST", "/v1.0/devices/$deviceId/commands", JSONObject().put("commands", JSONArray().put(cmd)))
     }
 
-    /** Switch codes the device accepts (boolean functions such as switch_1). */
-    fun switchCodes(deviceId: String): List<String> {
+    /**
+     * On/off channels of a device with readable names. Name order: the channel name set in
+     * Smart Life (multi-gang switches), then Tuya's function name, then the code made readable.
+     */
+    fun switches(deviceId: String): List<TuyaSwitch> {
         val r = call("GET", "/v1.0/devices/$deviceId/functions", null) as? JSONObject ?: return emptyList()
-        return r.optJSONArray("functions").orEmpty().filter { it.optString("type").equals("Boolean", true) }.map { it.getString("code") }
+        val custom = runCatching { call("GET", "/v1.0/devices/$deviceId/multiple-names", null) as? JSONObject }.getOrNull()
+        return r.optJSONArray("functions").orEmpty().filter { it.optString("type").equals("Boolean", true) }.map {
+            val code = it.getString("code")
+            TuyaSwitch(code, switchName(code, custom?.optString(code), it.optString("name")))
+        }
     }
 
     private fun JSONArray?.orEmpty(): List<JSONObject> =
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
     companion object {
+        /** "switch_1" -> "Switch 1" when Tuya has no better name. */
+        fun switchName(code: String, custom: String?, functionName: String?): String =
+            custom?.takeIf { it.isNotBlank() } ?: functionName?.takeIf { it.isNotBlank() }
+                ?: code.split('_').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+
         fun explain(code: Int, msg: String): String = when (code) {
             1004 -> "Wrong Access Secret (sign invalid)"
             2009 -> "Wrong Access ID"

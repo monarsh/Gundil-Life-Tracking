@@ -59,7 +59,8 @@ class SmartHomeStore(context: Context) {
             .put("memberUids", JSONArray(r.memberUids.toList())).put("memberNames", JSONArray(r.memberNames))
             .put("trigger", r.trigger.name).put("ask", r.ask).put("enabled", r.enabled)
             .put("action", JSONObject().put("kind", r.action.kind.name).put("targetId", r.action.targetId)
-                .put("targetName", r.action.targetName).put("code", r.action.code).put("value", r.action.value))
+                .put("targetName", r.action.targetName).put("code", r.action.code).put("value", r.action.value)
+                .put("switchName", r.action.switchName))
 
         fun ruleFrom(o: JSONObject): SmartRule {
             val a = o.getJSONObject("action")
@@ -70,7 +71,9 @@ class SmartHomeStore(context: Context) {
                 trigger = RuleTrigger.valueOf(o.optString("trigger", RuleTrigger.ARRIVE.name)), ask = o.optBoolean("ask"),
                 enabled = o.optBoolean("enabled", true),
                 action = SmartAction(ActionKind.valueOf(a.getString("kind")), a.getString("targetId"), a.getString("targetName"),
-                    a.optString("code", "switch_1"), a.optBoolean("value", true)),
+                    a.optString("code", "switch_1"), a.optBoolean("value", true),
+                    // Rules from alpha.19-22 have no name: show the code made readable.
+                    a.optString("switchName").ifBlank { TuyaClient.switchName(a.optString("code", "switch_1"), null, null) }),
             )
         }
     }

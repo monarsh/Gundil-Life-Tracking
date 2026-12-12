@@ -20,10 +20,12 @@ data class SmartAction(
     val targetName: String,
     val code: String = "switch_1",
     val value: Boolean = true,
+    /** Readable switch name, e.g. "Gate" or "Switch 1". Empty: device has one switch. */
+    val switchName: String = "",
 ) {
     val label: String get() = when (kind) {
         ActionKind.SCENE -> "Run scene \"$targetName\""
-        ActionKind.SWITCH -> "Turn ${if (value) "on" else "off"} $targetName ($code)"
+        ActionKind.SWITCH -> "Turn ${if (value) "on" else "off"} $targetName" + if (switchName.isNotBlank()) " · $switchName" else ""
     }
 }
 
