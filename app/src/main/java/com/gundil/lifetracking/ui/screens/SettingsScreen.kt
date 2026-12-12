@@ -120,6 +120,7 @@ private fun LocationStatusSection() {
     StatusLine("Phone location turned on", checks.locationOn)
     StatusLine("Notifications allowed", checks.notifications)
     StatusLine("Battery optimisation off", checks.batteryUnrestricted)
+    StatusLine("Motion sensor (saves battery when still)", checks.motion)
     StatusLine("Sharing service running", status.running)
     Text("Last location: " + (if (status.lastFixAt > 0) "${timeAgo(status.lastFixAt)}, ±${status.lastAccuracyM.toInt()} m" else "none yet"),
         style = MaterialTheme.typography.bodySmall)
@@ -130,6 +131,14 @@ private fun LocationStatusSection() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { LocationService.refresh(context) }) { Text("Send my location now") }
         if (!checks.batteryUnrestricted) OutlinedButton(onClick = { LocationChecks.openBatterySettings(context) }) { Text("Battery settings") }
+    }
+    if (!checks.motion) {
+        val motionPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) LocationService.powerSettingChanged(context) // restarts the sensor in the service
+        }
+        OutlinedButton(onClick = { if (android.os.Build.VERSION.SDK_INT >= 29) motionPerm.launch(android.Manifest.permission.ACTIVITY_RECOGNITION) }) {
+            Text("Allow motion sensor")
+        }
     }
 }
 

@@ -54,6 +54,43 @@ class PowerPolicyTest {
         assertEquals(PowerMode.SAVER_STILL, PowerPolicy.mode(m, saver = true, charging = false))
     }
 
+    @Test fun sensorStillLetsGpsRest() {
+        val m = MotionState()
+        m.onFix(lat, lng, 20f, 0f, 0)
+        // Sensor says still before the 5-minute location rule: rest at once (fix is old enough).
+        assertEquals(PowerMode.RESTING, PowerPolicy.mode(m, false, false, Motion.STILL, now = 3 * min))
+        assertEquals(Accuracy.LOW, PowerMode.RESTING.accuracy)
+    }
+
+    @Test fun recentMoveBeatsSensorStill() {
+        val m = MotionState()
+        m.onFix(lat, lng, 20f, 0f, 0)
+        m.onFix(lat + 0.002, lng, 20f, 1f, 10 * min)   // left the spot just now
+        assertEquals(PowerMode.MOVING, PowerPolicy.mode(m, false, false, Motion.STILL, now = 10 * min + 30_000))
+        assertEquals(PowerMode.RESTING, PowerPolicy.mode(m, false, false, Motion.STILL, now = 13 * min))
+    }
+
+    @Test fun sensorVehicleAndFoot() {
+        val m = MotionState()
+        m.onFix(lat, lng, 20f, 0f, 0); m.onFix(lat, lng, 20f, 0f, 6 * min)   // location says still
+        assertEquals(PowerMode.DRIVING, PowerPolicy.mode(m, false, false, Motion.IN_VEHICLE, 6 * min))
+        assertEquals(PowerMode.MOVING, PowerPolicy.mode(m, false, false, Motion.ON_FOOT, 6 * min))
+        assertEquals(PowerMode.STILL, PowerPolicy.mode(m, false, false, null, 6 * min))
+    }
+
+    @Test fun chargingStaysFullEvenWithSensor() {
+        val m = MotionState()
+        m.onFix(lat, lng, 20f, 0f, 0)
+        assertEquals(PowerMode.MOVING, PowerPolicy.mode(m, false, true, Motion.STILL, 10 * min))
+    }
+
+    @Test fun transitionMapping() {
+        assertEquals(Motion.STILL, MotionSensor.fromTransition(com.google.android.gms.location.DetectedActivity.STILL, 0))
+        assertEquals(Motion.IN_VEHICLE, MotionSensor.fromTransition(com.google.android.gms.location.DetectedActivity.IN_VEHICLE, 0))
+        assertEquals(Motion.ON_FOOT, MotionSensor.fromTransition(com.google.android.gms.location.DetectedActivity.WALKING, 0))
+        assertEquals(null, MotionSensor.fromTransition(com.google.android.gms.location.DetectedActivity.STILL, 1)) // exit
+    }
+
     @Test fun saverSetting() {
         assertTrue(PowerPolicy.saverOn(SaverSetting.AUTO, 15, charging = false, systemSaver = false))
         assertFalse(PowerPolicy.saverOn(SaverSetting.AUTO, 15, charging = true, systemSaver = false))

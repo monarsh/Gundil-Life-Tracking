@@ -101,6 +101,28 @@ class LocationService : LifecycleService() {
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         requestUpdates()
         watchCircles()
+        watchMotion()
+    }
+
+    /**
+     * Motion sensor: when the phone starts moving, leave the resting mode at once and get a
+     * fresh fix; when it stops, let GPS rest. Without the permission, location-only rules apply.
+     */
+    @SuppressLint("MissingPermission")
+    private fun watchMotion() {
+        MotionSensor.start(this)
+        lifecycleScope.launch {
+            var last: Motion? = MotionSensor.motion.value
+            MotionSensor.motion.collect { m ->
+                val woke = last == Motion.STILL && m != null && m != Motion.STILL
+                last = m
+                applyPowerMode()
+                if (woke && hasLocationPermission(this@LocationService)) {
+                    fused.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, CancellationTokenSource().token)
+                        .addOnSuccessListener { it?.let { l -> onFix(l, force = false) } }
+                }
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -127,7 +149,7 @@ class LocationService : LifecycleService() {
         val (battery, charging) = Battery.read(this)
         val systemSaver = getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
         val saver = PowerPolicy.saverOn(settings.batterySaver, battery, charging, systemSaver)
-        val next = PowerPolicy.mode(motion, saver, charging)
+        val next = PowerPolicy.mode(motion, saver, charging, MotionSensor.motion.value, System.currentTimeMillis())
         if (next == mode && !forceRequest) return
         mode = next
         gate.minMoveM = next.minMoveM
@@ -136,9 +158,13 @@ class LocationService : LifecycleService() {
         // No minimum distance: a phone that stays at home must still report (heartbeat).
         // Balanced power uses Wi-Fi and cell towers, so it works indoors and saves battery.
         val request = LocationRequest.Builder(
-            if (next.highAccuracy) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY, next.intervalMs)
+            when (next.accuracy) {
+                Accuracy.HIGH -> Priority.PRIORITY_HIGH_ACCURACY
+                Accuracy.BALANCED -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                Accuracy.LOW -> Priority.PRIORITY_LOW_POWER
+            }, next.intervalMs)
             .setMinUpdateIntervalMillis(next.minIntervalMs)
-            .setMaxUpdateDelayMillis(if (next.saver) next.intervalMs * 2 else 0L) // saver: batch fixes, fewer wake-ups
+            .setMaxUpdateDelayMillis(if (next.batched) next.intervalMs * 2 else 0L) // batch fixes, fewer wake-ups
             .setWaitForAccurateLocation(false)
             .build()
         fused.removeLocationUpdates(callback)
@@ -195,7 +221,7 @@ class LocationService : LifecycleService() {
     @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == ACTION_POWER) applyPowerMode()
+        if (intent?.action == ACTION_POWER) { MotionSensor.start(this); applyPowerMode() }
         if (intent?.action == ACTION_REFRESH && hasLocationPermission(this)) {
             fused.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, CancellationTokenSource().token)
                 .addOnSuccessListener { it?.let { l -> onFix(l, force = true) } }
@@ -207,6 +233,7 @@ class LocationService : LifecycleService() {
     override fun onDestroy() {
         LocationStatus.update { it.copy(running = false) }
         runCatching { unregisterReceiver(powerReceiver) }
+        MotionSensor.stop(this)
         fused.removeLocationUpdates(callback)
         super.onDestroy()
     }

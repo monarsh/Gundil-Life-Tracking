@@ -21,6 +21,7 @@ object LocationChecks {
         val locationOn: Boolean,
         val notifications: Boolean,
         val batteryUnrestricted: Boolean,
+        val motion: Boolean = true,
     )
 
     private fun granted(c: Context, p: String) = ContextCompat.checkSelfPermission(c, p) == PackageManager.PERMISSION_GRANTED
@@ -34,6 +35,7 @@ object LocationChecks {
             locationOn = lm != null && LocationManagerCompat.isLocationEnabled(lm),
             notifications = Build.VERSION.SDK_INT < 33 || granted(c, Manifest.permission.POST_NOTIFICATIONS),
             batteryUnrestricted = pm?.isIgnoringBatteryOptimizations(c.packageName) == true,
+            motion = MotionSensor.hasPermission(c),
         )
     }
 

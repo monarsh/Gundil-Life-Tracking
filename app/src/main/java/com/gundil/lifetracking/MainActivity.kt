@@ -98,6 +98,7 @@ private fun RequestPermissions(vm: MainViewModel) {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+            if (Build.VERSION.SDK_INT >= 29) add(Manifest.permission.ACTIVITY_RECOGNITION) // motion sensor saves battery
         }
         foreground.launch(perms.toTypedArray())
     }

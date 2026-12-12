@@ -40,6 +40,8 @@ class FirebaseRepository : Repository {
     override val currentUser: StateFlow<UserProfile?> = _user
 
     private var sharing = true
+    private var lastHistoryLat = Double.NaN
+    private var lastHistoryLng = Double.NaN
     private var lastHistoryAt = 0L
 
     init {
@@ -192,8 +194,13 @@ class FirebaseRepository : Repository {
         circles.forEach {
             db.collection("circles").document(it).collection("members").document(me.uid).set(data, SetOptions.merge())
         }
-        if (now - lastHistoryAt > 5 * 60_000) {
+        // History: at most every 5 min, and only after a 50 m move. A still phone writes nothing,
+        // which saves radio wake-ups (history shows a line only when there is movement anyway).
+        val movedForHistory = lastHistoryLat.isNaN() ||
+            com.gundil.lifetracking.car.distanceM(lastHistoryLat, lastHistoryLng, location.lat, location.lng) >= 50.0
+        if (now - lastHistoryAt > 5 * 60_000 && movedForHistory) {
             lastHistoryAt = now
+            lastHistoryLat = location.lat; lastHistoryLng = location.lng
             // History lives under each circle so only circle members can read it.
             circles.forEach {
                 db.collection("circles").document(it).collection("members").document(me.uid)
