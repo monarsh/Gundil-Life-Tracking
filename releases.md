@@ -36,3 +36,4 @@ None yet.
 - v1.0.0-alpha.28 — Switch names come only from Smart Life: the "Switch name" field is removed. Refresh devices also updates device and switch names in saved rules.
 - v1.0.0-alpha.29 — Rule dialog has no switch text box. The "Switch code" box (shown when switches did not load) is replaced by a message and a Retry button. The switch picker shows names only.
 - v1.0.0-alpha.30 — Export file name is now `gundil-lifetracking-settings-YYYYMMDD.json`. Import still accepts any file name.
+- v1.0.0-alpha.31 — Add and edit place show a small map with the place pin and radius circle. It updates live with the slider, the number and the position choice, and zooms to fit the circle.

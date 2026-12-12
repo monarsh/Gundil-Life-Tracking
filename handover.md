@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.30` (versionCode 30). Tag `v1.0.0-alpha.30` (made by CI). Pre-release.
+- `1.0.0-alpha.31` (versionCode 31). Tag `v1.0.0-alpha.31` (made by CI). Pre-release.
+- alpha.31: `PlacePreviewMap(lat, lng, radiusM)` in `ui/components/OsmMap.kt` (own MapView, touch off, circle + pin, `zoomToBoundingBox` x1.3, waits for first layout). Shown in `PlaceDialog` above Position; centre from `previewPoint(spot, ...)`. User decided: radius minimum stays 100 m (no 10 m).
+- Earlier: `v1.0.0-alpha.30` (export file name).
 - alpha.30: export file name `gundil-lifetracking-settings-YYYYMMDD.json` (user request). File format unchanged (`format` stays "gundil-settings").
 - Earlier: `v1.0.0-alpha.29` (no switch text box).
 - alpha.29: user asked again to remove the switch text box. The last one was the "Switch code" fallback (shown when `switches()` failed or was empty). Now: error text + Retry (`switchRetry` re-runs the load). Save for a SWITCH rule needs a loaded switch, or the same device as the saved rule. Picker shows names only (no code). No text fields remain in the rule dialog.

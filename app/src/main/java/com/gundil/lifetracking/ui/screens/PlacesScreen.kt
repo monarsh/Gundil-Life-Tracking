@@ -35,6 +35,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.gundil.lifetracking.ui.components.PlacePreviewMap
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
@@ -106,6 +110,15 @@ fun PlacesScreen(vm: MainViewModel, mapController: MapController) {
     }
 }
 
+/** Centre for the preview map, from the chosen position option. */
+private fun previewPoint(spot: PlaceSpot?, place: Place?, meLat: Double?, meLng: Double?, mapLat: Double?, mapLng: Double?): Pair<Double, Double>? =
+    when (spot) {
+        PlaceSpot.KEEP -> place?.let { it.lat to it.lng }
+        PlaceSpot.ME -> if (meLat != null && meLng != null) meLat to meLng else null
+        PlaceSpot.MAP -> if (mapLat != null && mapLng != null) mapLat to mapLng else null
+        null -> null
+    }
+
 /** Add a place ([place] null) or edit one: name, radius and position. */
 @Composable
 private fun PlaceDialog(
@@ -147,6 +160,10 @@ private fun PlaceDialog(
                 Text(if (radiusOk) "Slider: $MIN_RADIUS–$SLIDER_MAX m. Type up to $MAX_RADIUS m."
                     else "Enter $MIN_RADIUS–$MAX_RADIUS m.", style = MaterialTheme.typography.bodySmall,
                     color = if (radiusOk) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+                // Live preview of the place and its radius.
+                previewPoint(spot, place, me?.lat, me?.lng, center?.latitude, center?.longitude)?.let { (pLat, pLng) ->
+                    PlacePreviewMap(pLat, pLng, radius, Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)))
+                }
                 Text("Position", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     spots.forEach { s -> FilterChip(spot == s, { spot = s }, { Text(s.label) }) }

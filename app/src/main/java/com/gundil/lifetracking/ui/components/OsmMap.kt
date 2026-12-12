@@ -135,3 +135,51 @@ private fun avatarIcon(context: Context, m: Member): BitmapDrawable {
     }
     return BitmapDrawable(context.resources, bmp)
 }
+
+/**
+ * Small map that shows one place: centre pin and radius circle. Zooms to fit the circle and
+ * redraws when [lat], [lng] or [radiusM] change. Touch is off; it is a preview only.
+ */
+@Composable
+fun PlacePreviewMap(lat: Double, lng: Double, radiusM: Float, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val mapView = remember {
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(false)
+            zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
+            setOnTouchListener { _, _ -> true }
+            this.controller.setZoom(16.0)
+        }
+    }
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    LaunchedEffect(dark) {
+        mapView.overlayManager.tilesOverlay.setColorFilter(if (dark) org.osmdroid.views.overlay.TilesOverlay.INVERT_COLORS else null)
+    }
+    DisposableEffect(mapView) {
+        mapView.onResume()
+        onDispose { mapView.onPause(); mapView.onDetach() }
+    }
+    AndroidView(factory = { mapView }, modifier = modifier) { map ->
+        val centre = GeoPoint(lat, lng)
+        val ring = Polygon.pointsAsCircle(centre, radiusM.toDouble())
+        map.overlays.clear()
+        map.overlays.add(Polygon(map).apply {
+            points = ring
+            fillPaint.color = 0x3300897B
+            outlinePaint.color = 0xCC00897B.toInt()
+            outlinePaint.strokeWidth = 4f
+            setOnClickListener { _, _, _ -> true }
+        })
+        map.overlays.add(Marker(map).apply {
+            position = centre
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            setOnMarkerClickListener { _, _ -> true }
+        })
+        // Fit the circle with some margin; wait for layout the first time.
+        val box = org.osmdroid.util.BoundingBox.fromGeoPoints(ring).increaseByScale(1.3f)
+        if (map.width > 0 && map.height > 0) map.zoomToBoundingBox(box, false)
+        else map.addOnFirstLayoutListener { _, _, _, _, _ -> map.zoomToBoundingBox(box, false) }
+        map.invalidate()
+    }
+}
