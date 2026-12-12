@@ -66,6 +66,7 @@ fun SmartHomeScreen(vm: MainViewModel) {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<SmartRule?>(null) }
     fun saveRules(r: List<SmartRule>) { store.rules = r; rules = r }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -129,6 +130,7 @@ fun SmartHomeScreen(vm: MainViewModel) {
                                 log = store.log
                             }
                         }) { Text("Test now") }
+                        TextButton(onClick = { editing = rule }) { Text("Edit") }
                         TextButton(onClick = { saveRules(rules.filterNot { it.id == rule.id }) }) { Text("Delete") }
                     }
                 }
@@ -144,8 +146,13 @@ fun SmartHomeScreen(vm: MainViewModel) {
         }
     }
 
-    if (adding) AddRuleDialog(vm, store, onDismiss = { adding = false }) { rule ->
+    if (adding) RuleDialog(vm, store, null, onDismiss = { adding = false }) { rule ->
         saveRules(rules + rule); adding = false
+    }
+    editing?.let { old ->
+        RuleDialog(vm, store, old, onDismiss = { editing = null }) { rule ->
+            saveRules(rules.map { if (it.id == old.id) rule else it }); editing = null
+        }
     }
 }
 
@@ -171,23 +178,35 @@ private fun ConnectForm(busy: Boolean, onConnect: (TuyaRegion, String, String, S
 }
 
 @Composable
-private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: () -> Unit, onSave: (SmartRule) -> Unit) {
+private fun RuleDialog(vm: MainViewModel, store: SmartHomeStore, rule: SmartRule?, onDismiss: () -> Unit, onSave: (SmartRule) -> Unit) {
     val circle by vm.circle.collectAsState()
     val places by vm.places.collectAsState()
     val members by vm.members.collectAsState()
     val devices = remember { store.devices }
     val scenes = remember { store.scenes }
-    var placeId by remember { mutableStateOf(places.firstOrNull()?.id) }
-    var trigger by remember { mutableStateOf(RuleTrigger.ARRIVE) }
-    var who by remember { mutableStateOf(setOf<String>()) }
-    var kind by remember { mutableStateOf(if (scenes.isNotEmpty()) ActionKind.SCENE else ActionKind.SWITCH) }
-    var sceneId by remember { mutableStateOf(scenes.firstOrNull()?.id) }
-    var deviceId by remember { mutableStateOf(devices.firstOrNull()?.id) }
-    var code by remember { mutableStateOf("switch_1") }
+    val a0 = rule?.action
+    var placeId by remember { mutableStateOf(rule?.placeId ?: places.firstOrNull()?.id) }
+    var trigger by remember { mutableStateOf(rule?.trigger ?: RuleTrigger.ARRIVE) }
+    var who by remember { mutableStateOf(rule?.memberUids ?: setOf()) }
+    var kind by remember { mutableStateOf(a0?.kind ?: if (scenes.isNotEmpty()) ActionKind.SCENE else ActionKind.SWITCH) }
+    var sceneId by remember { mutableStateOf(a0?.takeIf { it.kind == ActionKind.SCENE }?.targetId ?: scenes.firstOrNull()?.id) }
+    var deviceId by remember { mutableStateOf(a0?.takeIf { it.kind == ActionKind.SWITCH }?.targetId ?: devices.firstOrNull()?.id) }
+    var code by remember { mutableStateOf(a0?.takeIf { it.kind == ActionKind.SWITCH }?.code ?: "switch_1") }
+    // Switch name shown in Gundil. Filled from Smart Life; the user can type any name.
+    var switchName by remember { mutableStateOf(a0?.switchName.orEmpty()) }
+    var nameTyped by remember { mutableStateOf(!a0?.switchName.isNullOrBlank()) }
     var switches by remember { mutableStateOf<List<TuyaSwitch>>(emptyList()) }
     var loadingSwitches by remember { mutableStateOf(false) }
-    var on by remember { mutableStateOf(true) }
-    var ask by remember { mutableStateOf(false) }
+    var on by remember { mutableStateOf(a0?.value ?: true) }
+    var ask by remember { mutableStateOf(rule?.ask ?: false) }
+    fun suggestName(list: List<TuyaSwitch>, c: String): String {
+        val sw = list.firstOrNull { it.code == c }
+        return when {
+            sw == null -> if (list.isEmpty()) TuyaClient.switchName(c.trim(), null, null) else ""
+            sw.custom || list.size > 1 -> sw.name
+            else -> "" // one switch, no custom name: the device name is enough
+        }
+    }
 
     LaunchedEffect(deviceId, kind) {
         switches = emptyList()
@@ -198,25 +217,25 @@ private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: (
         switches = withContext(Dispatchers.IO) { runCatching { cfg.client().switches(d) }.getOrDefault(emptyList()) }
         loadingSwitches = false
         if (switches.isNotEmpty() && switches.none { it.code == code }) code = switches.first().code
+        if (!nameTyped) switchName = suggestName(switches, code)
     }
 
     val place = places.firstOrNull { it.id == placeId }
     val action = when (kind) {
         ActionKind.SCENE -> scenes.firstOrNull { it.id == sceneId }?.let { SmartAction(ActionKind.SCENE, it.id, it.name) }
         ActionKind.SWITCH -> devices.firstOrNull { it.id == deviceId }?.let { d ->
-            // One-switch device: the device name is enough. Multi-gang: add the switch name.
-            val name = if (switches.size > 1) switches.firstOrNull { it.code == code }?.name.orEmpty()
-                else if (switches.isEmpty()) TuyaClient.switchName(code.trim(), null, null) else ""
-            SmartAction(ActionKind.SWITCH, d.id, d.name, code.trim(), on, name)
+            SmartAction(ActionKind.SWITCH, d.id, d.name, code.trim(), on, switchName.trim())
         }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Smart Life rule") },
+        title = { Text(if (rule == null) "New Smart Life rule" else "Edit Smart Life rule") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (places.isEmpty()) Text("Add a place in the Places tab first.", color = MaterialTheme.colorScheme.error)
                 Text("Circle: ${circle?.name.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                if (rule != null && rule.circleId != circle?.id) Text("This rule is for another circle. Select that circle on the Circle tab first.",
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(trigger == RuleTrigger.ARRIVE, { trigger = RuleTrigger.ARRIVE }, { Text("Arrives") })
                     FilterChip(trigger == RuleTrigger.LEAVE, { trigger = RuleTrigger.LEAVE }, { Text("Leaves") })
@@ -250,10 +269,16 @@ private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: (
                     Picker("Device", devices, devices.firstOrNull { it.id == deviceId }, { it.name + if (it.online) "" else " (offline)" }) { deviceId = it.id }
                     when {
                         loadingSwitches -> Text("Loading switches…", style = MaterialTheme.typography.bodySmall)
-                        switches.size > 1 -> Picker("Switch", switches, switches.firstOrNull { it.code == code }, { it.name }) { code = it.code }
-                        switches.size == 1 -> Text("Switch: ${switches.first().name}", style = MaterialTheme.typography.bodySmall)
+                        switches.size > 1 -> Picker("Switch", switches, switches.firstOrNull { it.code == code }, { it.name + " (${it.code})" }) {
+                            code = it.code
+                            if (!nameTyped) switchName = suggestName(switches, it.code)
+                        }
+                        switches.size == 1 -> Text("Switch: ${switches.first().name} (${switches.first().code})", style = MaterialTheme.typography.bodySmall)
                         else -> OutlinedTextField(code, { code = it }, label = { Text("Switch code (for example switch_1)") }, singleLine = true)
                     }
+                    OutlinedTextField(switchName, { switchName = it; nameTyped = it.isNotBlank() }, Modifier.fillMaxWidth(),
+                        label = { Text("Switch name (for example Autogate)") }, placeholder = { Text("Optional") }, singleLine = true)
+                    Text("Shown in rules and notifications. Empty: only the device name.", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(on, { on = true }, { Text("Turn on") })
                         FilterChip(!on, { on = false }, { Text("Turn off") })
@@ -266,12 +291,13 @@ private fun AddRuleDialog(vm: MainViewModel, store: SmartHomeStore, onDismiss: (
             }
         },
         confirmButton = {
-            TextButton(enabled = place != null && action != null && circle != null, onClick = {
+            val sameCircle = rule == null || rule.circleId == circle?.id
+            TextButton(enabled = place != null && action != null && circle != null && sameCircle, onClick = {
                 val c = circle ?: return@TextButton
                 val p = place ?: return@TextButton
                 val a = action ?: return@TextButton
-                onSave(SmartRule(UUID.randomUUID().toString(), c.id, p.id, p.name, who,
-                    members.filter { it.uid in who }.map { it.name }, trigger, a, ask))
+                onSave(SmartRule(rule?.id ?: UUID.randomUUID().toString(), c.id, p.id, p.name, who,
+                    members.filter { it.uid in who }.map { it.name }, trigger, a, ask, rule?.enabled ?: true))
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

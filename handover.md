@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.25` (versionCode 25). Tag `v1.0.0-alpha.25` (made by CI). Pre-release.
+- `1.0.0-alpha.26` (versionCode 26). Tag `v1.0.0-alpha.26` (made by CI). Pre-release.
+- alpha.26: (1) Rules editable: `RuleDialog(rule: SmartRule?)` for add and edit; keeps id and enabled; Save off if the rule's circle is not the selected circle. (2) Switch-name bug: `multiple-names` result is a JSON array of {identifier, name}; alpha.23 read it as an object, so names were lost. `TuyaClient.customNames(shadow, multi)` now reads that array and `GET /v2.0/cloud/thing/{id}/shadow/properties` (`properties[].custom_name`, wins). `TuyaSwitch.custom`. (3) Free "Switch name" field in the rule dialog (user name wins once typed). Tests: `CustomNamesTest`. Still not tested with a real Tuya account.
+- Earlier: `v1.0.0-alpha.25` (radius number input).
 - alpha.25: `PlaceDialog` radius = slider (100–1000 m, 10 m steps) + number field (100–5000 m), kept in sync; constants MIN_RADIUS/SLIDER_MAX/MAX_RADIUS in `PlacesScreen.kt`. Test: `ScreensTest.placeRadiusFromNumberInput`.
 - Earlier: `v1.0.0-alpha.24` (editable places).
 - alpha.24: editable places. `Repository.updatePlace` (Firebase: merge name/lat/lng/radiusM on `circles/{cid}/places/{id}`; rules already allow member writes). `MainViewModel.updatePlace` also renames `placeName` in Smart Life rules with that place id. `PlacesScreen`: shared `PlaceDialog` for add/edit, position Keep / My location / Map centre; delete confirm. `GeofenceSync` key now includes the name (geofence id holds it). Test: `DemoRepositoryTest.placeUpdateKeepsId`.
@@ -138,7 +140,7 @@
 - User guide: `docs/smart-life.md`. Not tested with a real Tuya account (no keys in this session). Endpoints openapi-sg.iotbing.com and openapi.tuyaeu.com answer (checked with curl).
 
 ## Tests
-- App: `./gradlew testDebugUnitTest` (80 tests incl. SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (84 tests incl. CustomNamesTest, SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).

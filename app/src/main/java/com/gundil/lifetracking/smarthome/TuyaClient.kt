@@ -22,7 +22,7 @@ class TuyaException(val code: Int, message: String) : Exception(message)
 data class TuyaDevice(val id: String, val name: String, val online: Boolean)
 data class TuyaScene(val id: String, val name: String)
 /** One on/off channel of a device. [name] is the name set in Smart Life when there is one. */
-data class TuyaSwitch(val code: String, val name: String)
+data class TuyaSwitch(val code: String, val name: String, val custom: Boolean = false)
 data class TuyaHome(val homeId: String, val devices: List<TuyaDevice>, val scenes: List<TuyaScene>)
 
 /**
@@ -106,15 +106,17 @@ class TuyaClient(
     }
 
     /**
-     * On/off channels of a device with readable names. Name order: the channel name set in
-     * Smart Life (multi-gang switches), then Tuya's function name, then the code made readable.
+     * On/off channels of a device with readable names. Name order: the custom name from the
+     * device shadow, then the multi-outlet names, then Tuya's function name, then the code.
      */
     fun switches(deviceId: String): List<TuyaSwitch> {
         val r = call("GET", "/v1.0/devices/$deviceId/functions", null) as? JSONObject ?: return emptyList()
-        val custom = runCatching { call("GET", "/v1.0/devices/$deviceId/multiple-names", null) as? JSONObject }.getOrNull()
+        val shadow = runCatching { call("GET", "/v2.0/cloud/thing/$deviceId/shadow/properties", null) }.getOrNull()
+        val multi = runCatching { call("GET", "/v1.0/devices/$deviceId/multiple-names", null) }.getOrNull()
+        val custom = customNames(shadow, multi)
         return r.optJSONArray("functions").orEmpty().filter { it.optString("type").equals("Boolean", true) }.map {
             val code = it.getString("code")
-            TuyaSwitch(code, switchName(code, custom?.optString(code), it.optString("name")))
+            TuyaSwitch(code, switchName(code, custom[code], it.optString("name")), custom[code] != null)
         }
     }
 
@@ -122,6 +124,30 @@ class TuyaClient(
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
     companion object {
+        /**
+         * Custom channel names by code. [shadow]: result of shadow/properties
+         * ({"properties":[{"code","custom_name"}]}). [multi]: result of multiple-names
+         * ([{"identifier","name"}]). Shadow wins. Blank names and "main" are skipped.
+         */
+        fun customNames(shadow: Any?, multi: Any?): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            (multi as? JSONArray)?.let { a ->
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    val id = o.optString("identifier"); val n = o.optString("name").trim()
+                    if (id.isNotBlank() && id != "main" && n.isNotBlank()) out[id] = n
+                }
+            }
+            (shadow as? JSONObject)?.optJSONArray("properties")?.let { a ->
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    val n = if (o.isNull("custom_name")) "" else o.optString("custom_name").trim()
+                    if (n.isNotBlank()) out[o.optString("code")] = n
+                }
+            }
+            return out
+        }
+
         /** "switch_1" -> "Switch 1" when Tuya has no better name. */
         fun switchName(code: String, custom: String?, functionName: String?): String =
             custom?.takeIf { it.isNotBlank() } ?: functionName?.takeIf { it.isNotBlank() }
