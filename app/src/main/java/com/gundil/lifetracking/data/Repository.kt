@@ -22,7 +22,8 @@ interface Repository {
     fun places(circleId: String): Flow<List<Place>>
     fun alerts(circleId: String): Flow<List<Alert>>
 
-    suspend fun addPlace(circleId: String, place: Place)
+    /** Returns the new place id. */
+    suspend fun addPlace(circleId: String, place: Place): String
     suspend fun updatePlace(circleId: String, place: Place)
     suspend fun removePlace(circleId: String, placeId: String)
 

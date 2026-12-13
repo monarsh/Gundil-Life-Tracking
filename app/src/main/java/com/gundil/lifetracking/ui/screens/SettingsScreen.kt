@@ -153,8 +153,9 @@ private fun BackupSection(vm: MainViewModel) {
     }
     Text("Backup", style = MaterialTheme.typography.titleMedium)
     Text("Export all settings to a file, or import them on a new or reset phone. " +
-        "Includes emergency number, sharing, battery saver, updates and Smart Life rules. " +
-        "Circles and places are in your account: sign in to get them.", style = MaterialTheme.typography.bodySmall)
+        "Includes places of all your circles, emergency number, sharing, battery saver, updates, " +
+        "and Smart Life settings and rules. Import adds missing places and keeps existing ones. " +
+        "Circles and chat are in your account: sign in to get them.", style = MaterialTheme.typography.bodySmall)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(includeKeys, { includeKeys = it })
         Text("Include Smart Life keys (keep the file private)", style = MaterialTheme.typography.bodyMedium)

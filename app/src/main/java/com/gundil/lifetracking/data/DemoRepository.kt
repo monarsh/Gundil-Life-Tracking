@@ -131,8 +131,10 @@ class DemoRepository : Repository {
     override fun places(circleId: String): Flow<List<Place>> = places.map { it[circleId].orEmpty() }
     override fun alerts(circleId: String): Flow<List<Alert>> = alerts.map { it[circleId].orEmpty().sortedByDescending { a -> a.createdAt } }
 
-    override suspend fun addPlace(circleId: String, place: Place) {
-        places.update { it + (circleId to it[circleId].orEmpty() + place.copy(id = UUID.randomUUID().toString())) }
+    override suspend fun addPlace(circleId: String, place: Place): String {
+        val id = UUID.randomUUID().toString()
+        places.update { it + (circleId to it[circleId].orEmpty() + place.copy(id = id)) }
+        return id
     }
 
     override suspend fun updatePlace(circleId: String, place: Place) {

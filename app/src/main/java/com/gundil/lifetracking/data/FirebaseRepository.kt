@@ -168,8 +168,10 @@ class FirebaseRepository : Repository {
     override fun places(circleId: String) = collectionFlow<Place>(circleId, "places", { p, id -> p.copy(id = id) })
     override fun alerts(circleId: String) = collectionFlow<Alert>(circleId, "alerts", { a, id -> a.copy(id = id) }, "createdAt")
 
-    override suspend fun addPlace(circleId: String, place: Place) {
-        db.collection("circles").document(circleId).collection("places").add(place.copy(id = "")).await()
+    override suspend fun addPlace(circleId: String, place: Place): String {
+        // Write only the fields (not the empty id) so the document matches the rules.
+        val data = mapOf("name" to place.name, "lat" to place.lat, "lng" to place.lng, "radiusM" to place.radiusM)
+        return db.collection("circles").document(circleId).collection("places").add(data).await().id
     }
 
     override suspend fun updatePlace(circleId: String, place: Place) {

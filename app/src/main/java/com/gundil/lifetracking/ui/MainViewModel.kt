@@ -115,7 +115,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Writes all settings to [uri] (a file the user picked). */
     fun exportSettings(uri: android.net.Uri, includeKeys: Boolean) = run {
         val app = getApplication<Application>()
-        val text = SettingsBackup.export(app, includeKeys).toString(2)
+        val text = SettingsBackup.export(app, repo, includeKeys).toString(2)
         withContext(Dispatchers.IO) {
             app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } ?: error("Cannot write the file")
         }
@@ -129,7 +129,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             app.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: error("Cannot read the file")
         }
         val json = runCatching { org.json.JSONObject(text) }.getOrElse { throw IllegalArgumentException("Not a Gundil settings file") }
-        val summary = SettingsBackup.import(app, json)
+        val summary = SettingsBackup.import(app, repo, json, circle.value?.id)
         emergencyNumber.value = settings.emergencyNumber
         includePreReleases.value = settings.includePreReleases
         settings.selectedCircleId?.let { selectedId.value = it }
@@ -140,7 +140,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         LocationService.powerSettingChanged(app)
         settingsVersion.value++
-        message.value = "Settings imported: ${summary.rules} Smart Life rules" +
+        message.value = "Settings imported: ${summary.placesAdded} places added, ${summary.placesKept} kept, ${summary.rules} Smart Life rules" +
             if (summary.hasKeys) "" else ". Connect Smart Life again (no keys in the file)."
     }
 
