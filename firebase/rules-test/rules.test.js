@@ -121,3 +121,12 @@ test("drives: members read, write own only", async () => {
   await assertSucceeds(getDocs(collection(db("alice"), "circles/c1/drives")));
   await assertFails(getDocs(collection(db("carol"), "circles/c1/drives")));
 });
+
+test("activity: members read, write own only, path size capped", async () => {
+  const a = (uid, n) => ({ uid, kind: "DRIVE", endAt: 1, path: Array(n).fill(3.1), speeding: [] });
+  await assertSucceeds(addDoc(collection(db("bob"), "circles/c1/activity"), a("bob", 600)));
+  await assertFails(addDoc(collection(db("bob"), "circles/c1/activity"), a("bob", 602)));
+  await assertFails(addDoc(collection(db("bob"), "circles/c1/activity"), a("alice", 10)));
+  await assertSucceeds(getDocs(collection(db("alice"), "circles/c1/activity")));
+  await assertFails(getDocs(collection(db("carol"), "circles/c1/activity")));
+});

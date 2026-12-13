@@ -38,6 +38,9 @@ interface Repository {
     /** Drives of all circle members, last 7 days. */
     fun drives(circleId: String): Flow<List<Drive>>
     suspend fun recordDrive(drive: Drive)
+    /** Activity log (stays, walks, drives) of all circle members, last 7 days. */
+    fun activities(circleId: String): Flow<List<Activity>>
+    suspend fun recordActivity(activity: Activity)
 
     fun history(circleId: String, uid: String): Flow<List<LocationPoint>>
 }

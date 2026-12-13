@@ -63,6 +63,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val alerts: StateFlow<List<Alert>> = perCircle { repo.alerts(it) }
     val messages: StateFlow<List<ChatMessage>> = perCircle { repo.messages(it) }
     val drives: StateFlow<List<Drive>> = perCircle { repo.drives(it) }
+    val activities: StateFlow<List<com.gundil.lifetracking.data.Activity>> = perCircle { repo.activities(it) }
 
     val focusedMember = MutableStateFlow<String?>(null)
     val history: StateFlow<List<LocationPoint>> = combine(focusedMember, circle) { uid, c -> uid to c?.id }.flatMapLatest { (uid, cid) ->

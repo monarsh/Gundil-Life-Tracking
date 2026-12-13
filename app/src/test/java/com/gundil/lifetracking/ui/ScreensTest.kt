@@ -73,6 +73,26 @@ class ScreensTest {
         compose.waitUntil(5_000) { vm.places.value.firstOrNull { it.name == "Home" }?.radiusM == 2500f }
     }
 
+    @Test fun activityPanelShowsStaysTripsAndSpeeding() {
+        val now = System.currentTimeMillis()
+        val all = com.gundil.lifetracking.data.demoActivities(now, 3.139, 101.6869)
+        var picked: String? = null
+        compose.setContent {
+            GundilTheme {
+                com.gundil.lifetracking.ui.screens.ActivityPanel(
+                    "Ayah", all, com.gundil.lifetracking.ui.components.dayKey(now), null,
+                    onDay = {}, onSelect = { picked = it.id }, onClose = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Ayah · activity").assertExists()
+        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("Drive 5.2 km · 25 min · max 118 km/h").assertExists().performClick()
+        compose.onNodeWithText("Speeding 1× · top 118 km/h").assertExists()
+        compose.onNodeWithText("At Home · 6 h").assertExists()
+        assertEquals("act2", picked)
+    }
+
     @Test fun settingsScreenShowsDemoModeAndVersion() {
         val vm = vm()
         vm.signIn("ali@example.com", "secret1")

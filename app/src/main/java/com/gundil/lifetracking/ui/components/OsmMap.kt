@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import com.gundil.lifetracking.data.Activity
+import com.gundil.lifetracking.data.ActivityKind
 import com.gundil.lifetracking.data.LocationPoint
 import com.gundil.lifetracking.data.Member
 import com.gundil.lifetracking.data.Place
@@ -27,6 +29,14 @@ import org.osmdroid.views.overlay.Polyline
 class MapController { var map: MapView? = null
     fun center(): GeoPoint? = map?.mapCenter?.let { GeoPoint(it.latitude, it.longitude) }
     fun animateTo(lat: Double, lng: Double, zoom: Double = 16.0) { map?.controller?.apply { setZoom(zoom); animateTo(GeoPoint(lat, lng)) } }
+    /** Zooms to show all [points]; one point zooms to it. */
+    fun fit(points: List<Pair<Double, Double>>) {
+        val m = map ?: return
+        if (points.isEmpty()) return
+        if (points.size == 1 || points.all { it == points[0] }) { animateTo(points[0].first, points[0].second); return }
+        val box = org.osmdroid.util.BoundingBox.fromGeoPoints(points.map { GeoPoint(it.first, it.second) }).increaseByScale(1.3f)
+        if (m.width > 0 && m.height > 0) m.zoomToBoundingBox(box, true)
+    }
 }
 
 @Composable
@@ -37,6 +47,9 @@ fun OsmMap(
     controller: MapController,
     onMemberClick: (Member) -> Unit,
     modifier: Modifier = Modifier,
+    activities: List<Activity> = emptyList(),
+    selectedActivity: String? = null,
+    onActivityClick: (Activity) -> Unit = {},
 ) {
     val context = LocalContext.current
     val mapView = remember {
@@ -87,6 +100,7 @@ fun OsmMap(
                 outlinePaint.strokeWidth = 8f
             })
         }
+        drawActivities(map, context, iconCache, activities, selectedActivity, onActivityClick)
         members.filter { it.hasLocation && it.sharing }.forEach { m ->
             val key = "${m.uid}|${m.name}|${m.battery / 10}|${m.isDriving}"
             val icon = iconCache.getOrPut(key) { avatarIcon(context, m) }
@@ -100,6 +114,70 @@ fun OsmMap(
         }
         map.invalidate()
     }
+}
+
+const val WALK_COLOR = 0xFF43A047.toInt()
+const val DRIVE_COLOR = 0xFF1E88E5.toInt()
+const val STAY_COLOR = 0xFF00897B.toInt()
+const val SPEEDING_COLOR = 0xFFD32F2F.toInt()
+
+/** Trip lines (walk green, drive blue), stay pins and red speeding points of one member. */
+private fun drawActivities(
+    map: MapView, context: Context, cache: HashMap<String, BitmapDrawable>,
+    activities: List<Activity>, selected: String?, onClick: (Activity) -> Unit,
+) {
+    activities.filter { it.activityKind != ActivityKind.STAY && it.points.size > 1 }.forEach { a ->
+        val on = a.id == selected
+        map.overlays.add(Polyline(map).apply {
+            setPoints(a.points.map { GeoPoint(it.first, it.second) })
+            val c = if (a.activityKind == ActivityKind.DRIVE) DRIVE_COLOR else WALK_COLOR
+            outlinePaint.color = if (selected == null || on) c else (c and 0x00FFFFFF) or 0x66000000
+            outlinePaint.strokeWidth = if (on) 14f else 9f
+            outlinePaint.strokeCap = Paint.Cap.ROUND
+            setOnClickListener { _, _, _ -> onClick(a); true }
+        })
+    }
+    activities.filter { it.activityKind == ActivityKind.STAY }.forEach { a ->
+        map.overlays.add(Marker(map).apply {
+            position = GeoPoint(a.lat, a.lng)
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            icon = cache.getOrPut("stay|${a.id == selected}") { dotIcon(context, STAY_COLOR, "P", if (a.id == selected) 30 else 24) }
+            title = a.title()
+            snippet = "${clock(a.startAt)} – ${clock(a.endAt)}"
+            setOnMarkerClickListener { mk, _ -> onClick(a); mk.showInfoWindow(); true }
+        })
+    }
+    activities.forEach { a ->
+        a.speedingPoints.forEach { s ->
+            map.overlays.add(Marker(map).apply {
+                position = GeoPoint(s.lat, s.lng)
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                icon = cache.getOrPut("speed") { dotIcon(context, SPEEDING_COLOR, "!", 22) }
+                title = "Speeding ${s.kmh.toInt()} km/h"
+                snippet = clock(s.time)
+                setOnMarkerClickListener { mk, _ -> onClick(a); mk.showInfoWindow(); true }
+            })
+        }
+    }
+}
+
+private fun dotIcon(context: Context, color: Int, label: String, sizeDp: Int): BitmapDrawable {
+    val d = context.resources.displayMetrics.density
+    val size = (sizeDp * d).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val r = size / 2f
+    p.color = android.graphics.Color.WHITE
+    c.drawCircle(r, r, r, p)
+    p.color = color
+    c.drawCircle(r, r, r - 2.5f * d, p)
+    p.color = android.graphics.Color.WHITE
+    p.textSize = size * 0.5f
+    p.textAlign = Paint.Align.CENTER
+    p.isFakeBoldText = true
+    c.drawText(label, r, r - (p.descent() + p.ascent()) / 2, p)
+    return BitmapDrawable(context.resources, bmp)
 }
 
 private fun avatarIcon(context: Context, m: Member): BitmapDrawable {

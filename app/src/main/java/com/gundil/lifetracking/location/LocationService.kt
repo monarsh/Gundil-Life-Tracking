@@ -49,6 +49,10 @@ class LocationService : LifecycleService() {
     private val startedAt = System.currentTimeMillis()
     private var lowBatteryReported = false
     private val driveTracker = DriveTracker()
+    private val activityTracker = ActivityTracker(placeAt = { lat, lng ->
+        GeofenceSync.places().filter { com.gundil.lifetracking.car.distanceM(it.lat, it.lng, lat, lng) <= it.radiusM }
+            .minByOrNull { com.gundil.lifetracking.car.distanceM(it.lat, it.lng, lat, lng) }?.name
+    })
     private val gate = PublishGate()
     private val motion = MotionState()
     private val settings by lazy { Settings(this) }
@@ -71,9 +75,13 @@ class LocationService : LifecycleService() {
         applyPowerMode()
         LocationStatus.update { it.copy(lastFixAt = System.currentTimeMillis(), lastAccuracyM = loc.accuracy) }
         val now = System.currentTimeMillis()
+        // Trackers run here, in fix order; only the writes run in the coroutine.
+        val drive = driveTracker.onFix(loc.latitude, loc.longitude, loc.speed, loc.time)
+        val done = activityTracker.onFix(loc.latitude, loc.longitude, loc.accuracy, loc.speed, loc.time)
         lifecycleScope.launch {
             runCatching {
-                driveTracker.onFix(loc.latitude, loc.longitude, loc.speed, loc.time)?.let { repo.recordDrive(it) }
+                drive?.let { repo.recordDrive(it) }
+                done.forEach { repo.recordActivity(it) }
                 // A real departure that Android's exit event missed or that was too fuzzy to trust.
                 val me = repo.currentUser.value?.name
                 val fresh = System.currentTimeMillis() - loc.time < 2 * 60_000L // not an old cached fix

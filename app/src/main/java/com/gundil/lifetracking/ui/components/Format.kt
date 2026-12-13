@@ -37,3 +37,38 @@ fun Member.statusLine(): String = buildList {
         add(timeAgo(updatedAt))
     }
 }.joinToString(" · ")
+
+/** Clock time with seconds, e.g. "08:22:10". */
+fun clock(ms: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String =
+    java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ENGLISH).apply { timeZone = zone }.format(java.util.Date(ms))
+
+/** Length of time, e.g. "1 h 20 min", "25 min", "under 1 min". */
+fun duration(ms: Long): String {
+    val min = ms / 60_000
+    return when {
+        min < 1 -> "under 1 min"
+        min < 60 -> "$min min"
+        min % 60 == 0L -> "${min / 60} h"
+        else -> "${min / 60} h ${min % 60} min"
+    }
+}
+
+/** One-line title of an activity log entry. */
+fun com.gundil.lifetracking.data.Activity.title(): String = when (activityKind) {
+    com.gundil.lifetracking.data.ActivityKind.STAY -> "At ${placeName.ifBlank { "a spot" }} · ${duration(endAt - startAt)}"
+    com.gundil.lifetracking.data.ActivityKind.WALK -> "Walk %.1f km · %s".format(java.util.Locale.ENGLISH, distanceM / 1000, duration(endAt - startAt))
+    com.gundil.lifetracking.data.ActivityKind.DRIVE -> "Drive %.1f km · %s · max %d km/h".format(
+        java.util.Locale.ENGLISH, distanceM / 1000, duration(endAt - startAt), maxKmh.toInt())
+}
+
+/** Day key in [zone], e.g. 20261213. Groups activities by day. */
+fun dayKey(ms: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): Int =
+    java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ENGLISH).apply { timeZone = zone }.format(java.util.Date(ms)).toInt()
+
+/** Day chip label: "Today", "Yesterday" or e.g. "Fri 11 Dec". */
+fun dayLabel(ms: Long, now: Long = System.currentTimeMillis(), zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String =
+    when (dayKey(ms, zone)) {
+        dayKey(now, zone) -> "Today"
+        dayKey(now - 86_400_000L, zone) -> "Yesterday"
+        else -> java.text.SimpleDateFormat("EEE d MMM", java.util.Locale.ENGLISH).apply { timeZone = zone }.format(java.util.Date(ms))
+    }

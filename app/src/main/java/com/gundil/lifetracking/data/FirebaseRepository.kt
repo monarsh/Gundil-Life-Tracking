@@ -30,6 +30,7 @@ import kotlinx.coroutines.tasks.await
  *  circles/{cid}/alerts/{aid}          Alert
  *  circles/{cid}/messages/{mid}        ChatMessage
  *  circles/{cid}/drives/{did}          Drive
+ *  circles/{cid}/activity/{aid}        Activity
  */
 class FirebaseRepository : Repository {
     private val auth = FirebaseAuth.getInstance()
@@ -250,6 +251,19 @@ class FirebaseRepository : Repository {
         val me = currentUser.value ?: return
         val d = drive.copy(id = "", uid = me.uid, name = me.name)
         circleIds().forEach { db.collection("circles").document(it).collection("drives").add(d).await() }
+    }
+
+    override fun activities(circleId: String): Flow<List<Activity>> {
+        val since = System.currentTimeMillis() - 7 * 86_400_000L
+        return liveQuery(db.collection("circles").document(circleId).collection("activity")
+            .whereGreaterThan("endAt", since).orderBy("endAt", Query.Direction.DESCENDING).limit(500))
+            .map { snap -> snap.documents.mapNotNull { d -> runCatching { d.toObject(Activity::class.java)?.copy(id = d.id) }.getOrNull() } }
+    }
+
+    override suspend fun recordActivity(activity: Activity) {
+        val me = currentUser.value ?: return
+        val a = activity.copy(id = "", uid = me.uid, name = me.name)
+        circleIds().forEach { db.collection("circles").document(it).collection("activity").add(a).await() }
     }
 
     override fun history(circleId: String, uid: String): Flow<List<LocationPoint>> {

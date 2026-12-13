@@ -31,6 +31,7 @@ class DemoRepository : Repository {
     private val alerts = MutableStateFlow<Map<String, List<Alert>>>(emptyMap())
     private val messages = MutableStateFlow<Map<String, List<ChatMessage>>>(emptyMap())
     private val drives = MutableStateFlow<List<Drive>>(emptyList())
+    private val activities = MutableStateFlow<List<Activity>>(emptyList())
     private val historyPoints = MutableStateFlow<List<LocationPoint>>(emptyList())
     private var sharing = true
     private var centerLat = 3.1390   // Kuala Lumpur until a real fix arrives
@@ -76,6 +77,7 @@ class DemoRepository : Repository {
             Drive("d2", "u1", "Ayah", now - 3 * 3600_000L, now - 2 * 3600_000L - 20 * 60_000, 18.7, 84.0),
             Drive("d3", "u2", "Ibu", now - 50 * 3600_000L, now - 49 * 3600_000L - 30 * 60_000, 9.2, 62.0),
         )
+        activities.value = demoActivities(now, centerLat, centerLng)
         scope.launch { simulate(cid) }
     }
 
@@ -176,6 +178,13 @@ class DemoRepository : Repository {
     override fun drives(circleId: String): Flow<List<Drive>> =
         drives.map { all -> all.sortedByDescending { it.endAt } }
 
+    override fun activities(circleId: String): Flow<List<Activity>> =
+        activities.map { all -> all.sortedByDescending { it.endAt } }
+
+    override suspend fun recordActivity(activity: Activity) {
+        activities.update { it + activity.copy(id = UUID.randomUUID().toString(), uid = "me", name = me().name) }
+    }
+
     override suspend fun recordDrive(drive: Drive) {
         drives.update { it + drive.copy(id = UUID.randomUUID().toString(), uid = "me", name = me().name) }
     }
@@ -185,4 +194,21 @@ class DemoRepository : Repository {
             val m = all.values.flatten().firstOrNull { it.uid == uid } ?: return@map emptyList()
             (0 until 24).map { h -> LocationPoint(m.lat + sin(h / 3.0) * 0.004, m.lng + cos(h / 3.0) * 0.004, m.updatedAt - h * 3600_000L) }.reversed()
         }
+}
+
+/** Sample activity log for Ayah (u1): home, drive to work with one speeding point, work, walk. */
+internal fun demoActivities(now: Long, lat: Double, lng: Double): List<Activity> {
+    val h = 3_600_000L
+    val m = 60_000L
+    val drivePath = (0..20).flatMap { i -> listOf(lat + i * 0.0012, lng + i * 0.0018 + (if (i % 4 == 0) 0.0004 else 0.0)) }
+    val work = drivePath.takeLast(2)
+    val walkPath = (0..6).flatMap { i -> listOf(work[0] + i * 0.0004, work[1] - i * 0.0002) }
+    return listOf(
+        Activity("act1", "u1", "Ayah", ActivityKind.STAY.name, now - 10 * h, now - 4 * h, lat, lng, "Home"),
+        Activity("act2", "u1", "Ayah", ActivityKind.DRIVE.name, now - 4 * h, now - 4 * h + 25 * m, work[0], work[1], "",
+            5_200.0, 118.0, drivePath, listOf(drivePath[20], drivePath[21], 118.0, (now - 4 * h + 12 * m).toDouble())),
+        Activity("act3", "u1", "Ayah", ActivityKind.STAY.name, now - 4 * h + 25 * m, now - h, work[0], work[1], ""),
+        Activity("act4", "u1", "Ayah", ActivityKind.WALK.name, now - h, now - h + 15 * m, walkPath[12], walkPath[13], "",
+            420.0, 6.0, walkPath),
+    )
 }

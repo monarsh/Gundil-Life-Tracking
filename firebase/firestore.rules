@@ -76,6 +76,13 @@ service cloud.firestore {
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
         allow delete: if signedIn() && resource.data.fromUid == me();
       }
+      match /activity/{id} {
+        allow read: if isMember(circleId);
+        allow create: if isMember(circleId) && request.resource.data.uid == me()
+          && request.resource.data.path.size() <= 600
+          && request.resource.data.speeding.size() <= 200;
+        allow delete: if signedIn() && resource.data.uid == me();
+      }
       match /drives/{id} {
         allow read: if isMember(circleId);
         allow create: if isMember(circleId) && request.resource.data.uid == me();

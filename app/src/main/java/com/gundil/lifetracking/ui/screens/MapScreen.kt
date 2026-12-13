@@ -58,6 +58,7 @@ import com.gundil.lifetracking.ui.MainViewModel
 import com.gundil.lifetracking.ui.components.MapController
 import com.gundil.lifetracking.ui.components.OsmMap
 import com.gundil.lifetracking.ui.components.colorFor
+import com.gundil.lifetracking.ui.components.dayKey
 import com.gundil.lifetracking.ui.components.initials
 import com.gundil.lifetracking.ui.components.statusLine
 import com.gundil.lifetracking.ui.theme.SosRed
@@ -74,6 +75,11 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
     val emergency by vm.emergencyNumber.collectAsState()
     var menu by remember { mutableStateOf(false) }
     var sosDialog by remember { mutableStateOf(false) }
+    val allActivities by vm.activities.collectAsState()
+    val memberActivities = remember(allActivities, focused) { allActivities.filter { it.uid == focused } }
+    var day by remember(focused) { mutableStateOf(dayKey(System.currentTimeMillis())) }
+    var picked by remember(focused) { mutableStateOf<String?>(null) }
+    val dayActivities = remember(memberActivities, day) { activitiesOn(memberActivities, day) }
     val context = LocalContext.current
 
     fun focus(m: Member) {
@@ -82,7 +88,11 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
     }
 
     Box(Modifier.fillMaxSize()) {
-        OsmMap(members, places, history, mapController, ::focus, Modifier.fillMaxSize())
+        OsmMap(
+            members, places, history, mapController, ::focus, Modifier.fillMaxSize(),
+            activities = dayActivities, selectedActivity = picked,
+            onActivityClick = { picked = it.id },
+        )
 
         // Circle switcher
         Surface(
@@ -109,8 +119,20 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
             }
         }
 
+        val focusedMember = members.firstOrNull { it.uid == focused }
         val memberList: @Composable (Modifier) -> Unit = { mod ->
-            Surface(mod, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
+            if (focused != null) Surface(mod, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
+                ActivityPanel(
+                    memberName = focusedMember?.name ?: memberActivities.firstOrNull()?.name ?: "Member",
+                    all = memberActivities, day = day, selected = picked,
+                    onDay = { k ->
+                        day = k; picked = null
+                        mapController.fit(activitiesOn(memberActivities, k).flatMap { a -> a.points.ifEmpty { listOf(a.lat to a.lng) } })
+                    },
+                    onSelect = { a -> picked = a.id; mapController.fit(a.points.ifEmpty { listOf(a.lat to a.lng) }) },
+                    onClose = { vm.focusedMember.value = null },
+                )
+            } else Surface(mod, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
                 LazyColumn(Modifier.padding(vertical = 8.dp)) {
                     item {
                         Text("${members.size} member(s)", Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -137,7 +159,7 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
         } else {
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
                 sosButton(Modifier.align(Alignment.End).padding(12.dp))
-                memberList(Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                memberList(Modifier.fillMaxWidth().heightIn(max = if (focused != null) 340.dp else 280.dp))
             }
         }
     }

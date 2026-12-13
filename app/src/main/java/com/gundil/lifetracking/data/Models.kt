@@ -99,3 +99,39 @@ fun List<Drive>.summaries(sinceMs: Long): List<DriveSummary> =
     filter { it.endAt >= sinceMs }.groupBy { it.uid }.map { (uid, d) ->
         DriveSummary(uid, d.first().name, d.size, d.sumOf { it.distanceKm }, d.maxOf { it.maxKmh })
     }.sortedByDescending { it.km }
+
+/** Kinds of [Activity]: a stay at one spot, a walk, or a drive. */
+enum class ActivityKind { STAY, WALK, DRIVE }
+
+/**
+ * One entry in a member's activity log, at circles/{cid}/activity/{id}.
+ * STAY: [lat], [lng] and [placeName] (blank when not in a saved place).
+ * WALK and DRIVE: [path] is a flat list lat, lng, lat, lng, ... and [speeding] is a flat list
+ * lat, lng, km/h, time, ... of points above the speed limit.
+ */
+data class Activity(
+    val id: String = "",
+    val uid: String = "",
+    val name: String = "",
+    val kind: String = ActivityKind.STAY.name,
+    val startAt: Long = 0L,
+    val endAt: Long = 0L,
+    val lat: Double = 0.0,
+    val lng: Double = 0.0,
+    val placeName: String = "",
+    val distanceM: Double = 0.0,
+    val maxKmh: Double = 0.0,
+    val path: List<Double> = emptyList(),
+    val speeding: List<Double> = emptyList(),
+) {
+    val activityKind: ActivityKind get() = runCatching { ActivityKind.valueOf(kind) }.getOrDefault(ActivityKind.STAY)
+    val avgKmh: Double get() {
+        val h = (endAt - startAt) / 3_600_000.0
+        return if (h > 0) distanceM / 1000.0 / h else 0.0
+    }
+    val points: List<Pair<Double, Double>> get() = path.chunked(2).filter { it.size == 2 }.map { it[0] to it[1] }
+    val speedingPoints: List<SpeedingPoint> get() =
+        speeding.chunked(4).filter { it.size == 4 }.map { SpeedingPoint(it[0], it[1], it[2], it[3].toLong()) }
+}
+
+data class SpeedingPoint(val lat: Double, val lng: Double, val kmh: Double, val time: Long)
