@@ -54,6 +54,9 @@ class LocationService : LifecycleService() {
     private val settings by lazy { Settings(this) }
     private var mode: PowerMode? = null
     private var lastFix: Location? = null
+    private val placeState by lazy { PlaceState(PlaceState.prefs(this)) }
+    /** Best recent fix while still: rough cell fixes are sent at this position, so pins do not jump. */
+    private var bestStill: Location? = null
     private var knownCircleIds: Set<String>? = null
 
     private val callback = object : LocationCallback() {
@@ -71,15 +74,39 @@ class LocationService : LifecycleService() {
         lifecycleScope.launch {
             runCatching {
                 driveTracker.onFix(loc.latitude, loc.longitude, loc.speed, loc.time)?.let { repo.recordDrive(it) }
-                if (!gate.shouldPublish(loc.latitude, loc.longitude, now, force)) return@runCatching
+                // A real departure that Android's exit event missed or that was too fuzzy to trust.
+                val me = repo.currentUser.value?.name
+                val fresh = System.currentTimeMillis() - loc.time < 2 * 60_000L // not an old cached fix
+                if (me != null && fresh) placeState.onFix(GeofenceSync.places(), loc.latitude, loc.longitude, loc.accuracy).forEach { p ->
+                    repo.postAlert(AlertType.LEAVE, "$me left ${p.name}", placeId = p.id)
+                }
+                val shown = steady(loc)
+                if (!gate.shouldPublish(shown.latitude, shown.longitude, now, force)) return@runCatching
                 val (battery, charging) = Battery.read(this@LocationService)
-                repo.publishLocation(MyLocation(loc.latitude, loc.longitude, loc.accuracy, loc.speed, battery, charging))
+                repo.publishLocation(MyLocation(shown.latitude, shown.longitude, shown.accuracy, loc.speed, battery, charging))
                 LocationStatus.update { it.copy(lastSentAt = System.currentTimeMillis(), lastError = null) }
                 if (battery in 0..15 && !charging && !lowBatteryReported) {
                     lowBatteryReported = true
                     repo.postAlert(AlertType.LOW_BATTERY, "${repo.currentUser.value?.name}'s battery is at $battery%")
                 } else if (battery > 20 || charging) lowBatteryReported = false
             }.onFailure { e -> LocationStatus.update { it.copy(lastError = e.message ?: e.toString()) } }
+        }
+    }
+
+    /**
+     * While the phone is still, a rough fix (cell tower, hundreds of metres) that agrees with
+     * the best recent fix is sent as that best fix. Members then do not see the pin jump.
+     */
+    private fun steady(loc: Location): Location {
+        val m = mode
+        val still = m == PowerMode.STILL || m == PowerMode.RESTING || m == PowerMode.SAVER_STILL
+        val best = bestStill
+        if (!still || best == null) { bestStill = loc; return loc }
+        val agrees = best.distanceTo(loc) <= loc.accuracy + best.accuracy
+        return when {
+            !agrees -> { bestStill = loc; loc }                 // really moved
+            loc.accuracy <= best.accuracy -> { bestStill = loc; loc }
+            else -> best
         }
     }
 

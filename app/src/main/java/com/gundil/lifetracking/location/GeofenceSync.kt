@@ -12,6 +12,18 @@ import com.gundil.lifetracking.data.Place
 /** Registers one geofence per circle place so arrive/leave alerts work in the background. */
 object GeofenceSync {
     private var lastKey: String? = null
+    @Volatile private var known: Map<String, Place> = emptyMap()
+
+    /** The place behind a geofence id (radius and centre are needed to check an exit). */
+    fun place(context: Context, id: String): Place? = known[id] ?: runCatching {
+        // Process started only for this event: read the copy saved at the last sync.
+        val v = context.getSharedPreferences("gundil_geofences", Context.MODE_PRIVATE).getString(id, null) ?: return null
+        val (lat, lng, r) = v.split(',').map { it.toDouble() }
+        Place(id, "", lat, lng, r.toFloat())
+    }.getOrNull()
+
+    /** All synced places (for the sharing service's departure check). */
+    fun places(): List<Place> = known.values.toList()
 
     private fun pendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
         context, 0, Intent(context, GeofenceReceiver::class.java),
@@ -22,8 +34,12 @@ object GeofenceSync {
     fun sync(context: Context, places: List<Place>) {
         // Name is in the geofence id (used in alert text), so a rename must re-register too.
         val key = places.joinToString { "${it.id}:${it.name}:${it.lat}:${it.lng}:${it.radiusM}" }
+        known = places.associateBy { it.id }
         if (key == lastKey) return
         lastKey = key
+        context.getSharedPreferences("gundil_geofences", Context.MODE_PRIVATE).edit().apply {
+            clear(); places.forEach { putString(it.id, "${it.lat},${it.lng},${it.radiusM}") }
+        }.apply()
         val client = LocationServices.getGeofencingClient(context)
         val pi = pendingIntent(context)
         client.removeGeofences(pi).addOnCompleteListener {
