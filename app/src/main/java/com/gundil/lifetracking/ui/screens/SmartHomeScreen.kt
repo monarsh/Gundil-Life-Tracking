@@ -86,7 +86,7 @@ fun SmartHomeScreen(vm: MainViewModel) {
                         store.config = c; store.devices = home.devices; store.scenes = home.scenes
                         config = c
                         status = "Connected: ${home.devices.size} devices, ${home.scenes.size} Tap-to-Run scenes"
-                    }.onFailure { status = "Not connected: ${it.message}" }
+                    }.onFailure { status = "Not connected: ${SmartHome.errorText(it)}" }
                     busy = false
                 }
             }
@@ -117,7 +117,7 @@ fun SmartHomeScreen(vm: MainViewModel) {
                                 })
                                 status = "Refreshed devices, scenes and switch names"
                             }
-                            .onFailure { status = "Refresh failed: ${it.message}" }
+                            .onFailure { status = "Refresh failed: ${SmartHome.errorText(it)}" }
                         busy = false
                     }
                 }) { Text("Refresh devices") }

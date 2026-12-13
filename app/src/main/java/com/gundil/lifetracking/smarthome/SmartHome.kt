@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.text.SimpleDateFormat
@@ -85,7 +86,8 @@ object SmartHome {
     }
 
     /** Runs [rule]'s action now and shows the result. Used by rules, the Run button and Test. */
-    suspend fun run(context: Context, rule: SmartRule, why: String): Result<Unit> = lock.withLock {
+    suspend fun run(context: Context, rule: SmartRule, why: String): Result<Unit> = lock.withLock { withContext(Dispatchers.IO) {
+        // Network calls must not run on the main thread ("Test now" is called from the screen).
         val store = SmartHomeStore(context.applicationContext)
         val result = runCatching {
             val cfg = store.config ?: error("Smart Life is not connected")
@@ -96,11 +98,18 @@ object SmartHome {
             }
         }
         val time = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
-        val line = result.fold({ "$time ✓ ${rule.action.label} · $why" }, { "$time ✗ ${rule.action.label} · ${it.message}" })
+        val line = result.fold({ "$time ✓ ${rule.action.label} · $why" }, { "$time ✗ ${rule.action.label} · ${errorText(it)}" })
         store.log = listOf(line) + store.log
         Notifications.show(context, rule.id.hashCode(), if (result.isSuccess) "Smart Life: done" else "Smart Life: failed",
-            if (result.isSuccess) "${rule.action.label}. $why" else "${rule.action.label}: ${result.exceptionOrNull()?.message}")
+            if (result.isSuccess) "${rule.action.label}. $why" else "${rule.action.label}: ${result.exceptionOrNull()?.let(::errorText)}")
         result
+    } }
+
+    /** Readable error: some Android errors have no message, so show the type then. */
+    fun errorText(e: Throwable): String = when (e) {
+        is java.net.UnknownHostException -> "No internet or DNS (could not find the Tuya server)"
+        is java.net.SocketTimeoutException -> "Tuya server did not answer in time"
+        else -> e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
     }
 
     private fun askFirst(context: Context, rule: SmartRule, why: String) {

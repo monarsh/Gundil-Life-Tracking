@@ -34,19 +34,40 @@ class TuyaClient(
     private val clientId: String,
     private val secret: String,
     private val now: () -> Long = System::currentTimeMillis,
+    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     private var token: String? = null
     private var tokenExpiresAt = 0L
 
     private fun accessToken(): String {
         token?.let { if (now() < tokenExpiresAt - 60_000) return it }
-        val r = call("GET", "/v1.0/token?grant_type=1", null, withToken = false) as JSONObject
+        // callOnce: the caller's retry loop already covers the token request.
+        val r = callOnce("GET", "/v1.0/token?grant_type=1", null, withToken = false) as JSONObject
         token = r.getString("access_token")
         tokenExpiresAt = now() + r.optLong("expire_time", 3600) * 1000
         return token!!
     }
 
+    /**
+     * Network faults (no DNS, timeout, dropped connection) are retried: 4 tries over about
+     * 20 s, so a phone that is just waking up or changing network still opens the gate.
+     * Tuya errors (wrong key, offline device) are not retried.
+     */
     private fun call(method: String, path: String, body: JSONObject?, withToken: Boolean = true): Any? {
+        var wait = 0L
+        for (attempt in 1..RETRIES) {
+            if (wait > 0) sleep(wait)
+            try {
+                return callOnce(method, path, body, withToken)
+            } catch (e: java.io.IOException) {
+                if (attempt == RETRIES) throw e
+                wait = RETRY_WAIT_MS[attempt - 1]
+            }
+        }
+        error("unreachable")
+    }
+
+    private fun callOnce(method: String, path: String, body: JSONObject?, withToken: Boolean): Any? {
         val bodyText = body?.toString() ?: ""
         val tok = if (withToken) accessToken() else ""
         val t = now().toString()
@@ -60,6 +81,7 @@ class TuyaClient(
             conn.setRequestProperty("t", t)
             conn.setRequestProperty("nonce", nonce)
             conn.setRequestProperty("sign_method", "HMAC-SHA256")
+            conn.setRequestProperty("Connection", "close") // no stale kept-alive sockets after sleep
             conn.setRequestProperty("sign", TuyaSign.sign(clientId, secret, tok, t, nonce, method, path, bodyText))
             if (withToken) conn.setRequestProperty("access_token", tok)
             if (body != null) {
@@ -124,6 +146,9 @@ class TuyaClient(
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
     companion object {
+        const val RETRIES = 4
+        val RETRY_WAIT_MS = longArrayOf(2_000, 5_000, 12_000)
+
         /**
          * Custom channel names by code. [shadow]: result of shadow/properties
          * ({"properties":[{"code","custom_name"}]}). [multi]: result of multiple-names

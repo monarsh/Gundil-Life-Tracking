@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.32` (versionCode 32). Tag `v1.0.0-alpha.32` (made by CI). Pre-release.
+- `1.0.0-alpha.33` (versionCode 33). Tag `v1.0.0-alpha.33` (made by CI). Pre-release.
+- alpha.33: user screenshot of Recent runs: ✓ at 05:00, 07:26, 12:59 (rule works); ✗ "null" at 16:02/16:03/16:22 (Test now) and ✗ "Unable to resolve host openapi-sg.iotbing.com" at 09:43/14:44. User says Tuya itself is fine. Causes: `SmartHome.run` ran blocking HTTP on the caller's thread; Test now calls it from the UI scope -> NetworkOnMainThreadException (null message). DNS: no retry. Fixes: `run` wraps body in `withContext(Dispatchers.IO)`; `TuyaClient.call` retries IOException 4 tries (waits 2 s, 5 s, 12 s; `sleep` injectable), token fetch uses `callOnce` (no nested retry); header `Connection: close`; `SmartHome.errorText` (UnknownHost/timeout text, else message or class name). Tests: `TuyaRetryTest`.
+- Earlier: `v1.0.0-alpha.32` (motion sensor power management).
 - alpha.32: power management (user: "not battery saver, reduce battery in power management"; saver setting kept). `location/MotionSensor.kt`: Activity Recognition transitions (STILL, WALKING/RUNNING/BICYCLE -> ON_FOOT, IN_VEHICLE), `MotionReceiver` sets `MotionSensor.motion` StateFlow (in-process; service collects it). Permission ACTIVITY_RECOGNITION (API 29+, asked with location in MainActivity; button in Location status). `PowerMode.RESTING` (Accuracy.LOW = PRIORITY_LOW_POWER, 15 min, batched) when sensor says STILL, unless a fix left the spot < 2 min ago (`PowerPolicy.TRUST_LOCATION_MS`). Sensor IN_VEHICLE -> DRIVING at once; ON_FOOT -> MOVING. Charging -> MOVING. On wake from STILL: one balanced `getCurrentLocation`. `PowerMode.accuracy` enum replaces `highAccuracy`. History write needs >= 50 m move (FirebaseRepository). Geofences (place alerts, Smart Life) are OS-level and keep working in RESTING. Tests: PowerPolicyTest (+5).
 - Earlier: `v1.0.0-alpha.31` (place preview map).
 - alpha.31: `PlacePreviewMap(lat, lng, radiusM)` in `ui/components/OsmMap.kt` (own MapView, touch off, circle + pin, `zoomToBoundingBox` x1.3, waits for first layout). Shown in `PlaceDialog` above Position; centre from `previewPoint(spot, ...)`. User decided: radius minimum stays 100 m (no 10 m).
@@ -152,7 +154,7 @@
 - User guide: `docs/smart-life.md`. Not tested with a real Tuya account (no keys in this session). Endpoints openapi-sg.iotbing.com and openapi.tuyaeu.com answer (checked with curl).
 
 ## Tests
-- App: `./gradlew testDebugUnitTest` (93 tests incl. SettingsBackupTest, CustomNamesTest, SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (95 tests incl. TuyaRetryTest, SettingsBackupTest, CustomNamesTest, SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).
