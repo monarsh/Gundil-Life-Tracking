@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.35` (versionCode 35). Tag `v1.0.0-alpha.35` (made by CI). Pre-release.
+- `1.0.0-alpha.36` (versionCode 36). Tag `v1.0.0-alpha.36` (made by CI). Pre-release.
+- alpha.36: run log time "d MMM HH:mm:ss" (`SmartHome.run`; old log lines keep their old format). Alerts list: `dateTime(ms)` ("d MMM yyyy, HH:mm:ss", `ui/components/Format.kt`) + `timeAgo`. Test: `FormatTest.dateTimeHasSeconds`.
+- Earlier: `v1.0.0-alpha.35` (arrive jitter filter).
 - alpha.35: user report: members "arrived" many times while not moving (geofence jitter; worse with alpha.32 LOW_POWER fixes). `location/PlaceState.kt` (prefs `gundil_place_state`, inside/outside per place id on this phone): ENTER posts only if not already inside; EXIT posts only if `clearlyOutside` (fix accuracy <= 100 m and distance > max(radius,100) + max(50 m, accuracy)), using `event.triggeringLocation` else a fresh HIGH_ACCURACY fix (8 s); `onFix` in LocationService (fresh fixes < 2 min old) posts LEAVE for missed departures. `GeofenceSync` keeps places in memory + prefs `gundil_geofences` (for a cold process). `LocationService.steady()`: in still modes a rough fix that agrees with the best recent fix is published as the best fix. Known limit: if a phone is off while leaving and comes back inside, its "arrived" is suppressed (state still inside). Tests: `PlaceStateTest`.
 - Earlier: `v1.0.0-alpha.34` (CI mirror).
 - alpha.34: CI test step uses `-ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`, and on failure runs the tests once more on Maven Central. Reason: Robolectric `MavenArtifactFetcher` IOException (rate limit) failed alpha.19 and alpha.33 CI. App code unchanged. If CI still fails on downloads: `gh api -X POST repos/monarsh/Gundil-Life-Tracking/actions/runs/<id>/rerun-failed-jobs`.
@@ -158,7 +160,7 @@
 - User guide: `docs/smart-life.md`. Not tested with a real Tuya account (no keys in this session). Endpoints openapi-sg.iotbing.com and openapi.tuyaeu.com answer (checked with curl).
 
 ## Tests
-- App: `./gradlew testDebugUnitTest` (100 tests incl. PlaceStateTest, TuyaRetryTest, SettingsBackupTest, CustomNamesTest, SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
+- App: `./gradlew testDebugUnitTest` (101 tests incl. PlaceStateTest, TuyaRetryTest, SettingsBackupTest, CustomNamesTest, SwitchNameTest, PowerPolicyTest, PresenceTest, TuyaSign, RuleMatcher, SmartHomeStore, incl. SettingsTest, SemVer, UpdateChecker, incl. PublishGate, SeenIds, incl. DriveTracker, drive summaries, chat). JVM unit tests for data, format, distance; Robolectric + Compose tests for Auth, Circle, Settings screens (Demo mode). CI runs them before the APK build.
 - Cloud session: Maven Central often returns 429. Use the Google mirror: `-I <init script adding https://maven-central.storage-download.googleapis.com/maven2/ first> -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/`.
 - Functions: `cd functions && npm test` (5). Rules: see firebase/rules-test (14).
 - Not covered: MapScreen (osmdroid), car screens, LocationService, Firebase repository (needs emulator for Auth + Firestore).

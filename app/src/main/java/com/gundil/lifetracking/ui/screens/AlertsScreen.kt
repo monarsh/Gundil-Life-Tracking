@@ -25,6 +25,7 @@ import com.gundil.lifetracking.data.AlertType
 import com.gundil.lifetracking.ui.MainViewModel
 import com.gundil.lifetracking.ui.components.MapController
 import com.gundil.lifetracking.ui.components.timeAgo
+import com.gundil.lifetracking.ui.components.dateTime
 import com.gundil.lifetracking.ui.theme.SosRed
 
 @Composable
@@ -48,7 +49,7 @@ fun AlertsScreen(vm: MainViewModel, mapController: MapController, openMap: () ->
             }
             ListItem(
                 headlineContent = { Text(a.message) },
-                supportingContent = { Text(timeAgo(a.createdAt)) },
+                supportingContent = { Text("${dateTime(a.createdAt)} · ${timeAgo(a.createdAt)}") },
                 leadingContent = { Icon(icon, null, tint = tint) },
                 modifier = if (a.lat != null && a.lng != null) Modifier.clickable {
                     openMap(); mapController.animateTo(a.lat, a.lng)

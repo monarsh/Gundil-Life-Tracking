@@ -15,6 +15,12 @@ class FormatTest {
         assertEquals("?", initials("  "))
     }
 
+    @Test fun dateTimeHasSeconds() {
+        // 2026-12-13 08:22:05 UTC = 16:22:05 in Malaysia (UTC+8).
+        val ms = 1_797_150_125_000L
+        assertEquals("13 Dec 2026, 16:22:05", com.gundil.lifetracking.ui.components.dateTime(ms, java.util.TimeZone.getTimeZone("Asia/Kuala_Lumpur")))
+    }
+
     @Test fun timeAgoBuckets() {
         val now = 10_000_000_000L
         assertEquals("never", timeAgo(0, now))

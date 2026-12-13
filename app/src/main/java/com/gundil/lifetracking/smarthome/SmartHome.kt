@@ -97,7 +97,7 @@ object SmartHome {
                 ActionKind.SWITCH -> c.sendCommand(rule.action.targetId, rule.action.code, rule.action.value)
             }
         }
-        val time = SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date())
+        val time = SimpleDateFormat("d MMM HH:mm:ss", Locale.getDefault()).format(Date())
         val line = result.fold({ "$time ✓ ${rule.action.label} · $why" }, { "$time ✗ ${rule.action.label} · ${errorText(it)}" })
         store.log = listOf(line) + store.log
         Notifications.show(context, rule.id.hashCode(), if (result.isSuccess) "Smart Life: done" else "Smart Life: failed",

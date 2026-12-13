@@ -14,6 +14,10 @@ fun colorFor(uid: String): Color = palette[abs(uid.hashCode()) % palette.size]
 fun initials(name: String): String =
     name.trim().split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "?" }
 
+/** Full date and time with seconds, e.g. "13 Dec 2026, 16:22:05". */
+fun dateTime(ms: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String =
+    java.text.SimpleDateFormat("d MMM yyyy, HH:mm:ss", java.util.Locale.ENGLISH).apply { timeZone = zone }.format(java.util.Date(ms))
+
 fun timeAgo(ms: Long, now: Long = System.currentTimeMillis()): String {
     if (ms <= 0) return "never"
     val s = (now - ms) / 1000
