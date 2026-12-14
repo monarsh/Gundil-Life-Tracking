@@ -74,7 +74,10 @@ class ScreensTest {
     }
 
     @Test fun activityPanelShowsStaysTripsAndSpeeding() {
-        val now = System.currentTimeMillis()
+        // Late today, so all sample entries (from 10 h before) fall on today at any run time.
+        val now = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 23); set(java.util.Calendar.MINUTE, 59)
+        }.timeInMillis
         val all = com.gundil.lifetracking.data.demoActivities(now, 3.139, 101.6869)
         var picked: String? = null
         compose.setContent {
