@@ -95,7 +95,8 @@ fun SettingsScreen(vm: MainViewModel, onSmartHome: () -> Unit = {}) {
         OutlinedButton(onClick = onSmartHome) { Text("Smart Life automation") }
 
         HorizontalDivider()
-        Text(if (vm.repo.isDemo) "Mode: Demo (offline, simulated circle)" else "Mode: Live (Firebase)", style = MaterialTheme.typography.bodySmall)
+        Text("Mode: ${vm.repo.backendLabel}", style = MaterialTheme.typography.bodySmall)
+        ServerButton()
         HorizontalDivider()
         BackupSection(vm)
 

@@ -21,6 +21,7 @@ import kotlin.random.Random
  */
 class DemoRepository : Repository {
     override val isDemo = true
+    override val backendLabel = "Demo (offline, simulated circle)"
     private val _user = MutableStateFlow<UserProfile?>(null)
     override val currentUser: StateFlow<UserProfile?> = _user
 

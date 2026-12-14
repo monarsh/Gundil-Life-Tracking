@@ -77,5 +77,6 @@ fun AuthScreen(vm: MainViewModel) {
         TextButton(onClick = { signUp = !signUp }) {
             Text(if (signUp) "Have an account? Sign in" else "New here? Create an account")
         }
+        ServerButton()
     }
 }

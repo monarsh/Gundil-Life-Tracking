@@ -3,9 +3,11 @@ package com.gundil.lifetracking.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Backend contract. Implemented by [FirebaseRepository] (live) and [DemoRepository] (offline). */
+/** Backend contract. Implemented by [FirebaseRepository], [pocketbase.PocketBaseRepository] (live) and [DemoRepository] (offline). */
 interface Repository {
     val isDemo: Boolean
+    /** Shown in Settings, e.g. "Live (Firebase)". */
+    val backendLabel: String
     val currentUser: StateFlow<UserProfile?>
 
     suspend fun signIn(email: String, password: String)

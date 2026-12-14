@@ -38,6 +38,7 @@ class FirebaseRepository : Repository {
     private val _user = MutableStateFlow(auth.currentUser?.toProfile())
 
     override val isDemo = false
+    override val backendLabel = "Live (Firebase)"
     override val currentUser: StateFlow<UserProfile?> = _user
 
     private var sharing = true
