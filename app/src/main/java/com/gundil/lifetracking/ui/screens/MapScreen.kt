@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.WhereToVote
 import androidx.compose.material3.AlertDialog
@@ -71,7 +72,7 @@ import com.gundil.lifetracking.ui.components.statusLine
 import com.gundil.lifetracking.ui.theme.SosRed
 
 @Composable
-fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = false) {
+fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = false, onSettings: () -> Unit = {}) {
     val members by vm.members.collectAsState()
     val places by vm.places.collectAsState()
     val history by vm.history.collectAsState()
@@ -134,6 +135,7 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
             }) { Icon(Icons.Filled.MyLocation, "My location") }
             SmallFloatingActionButton(onClick = { vm.checkIn() }) { Icon(Icons.Filled.WhereToVote, "Check in") }
             MapStyleButton()
+            SmallFloatingActionButton(onClick = onSettings) { Icon(Icons.Filled.Settings, "Settings") }
             if (focused != null) SmallFloatingActionButton(
                 onClick = { follow = !follow },
                 containerColor = if (follow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,

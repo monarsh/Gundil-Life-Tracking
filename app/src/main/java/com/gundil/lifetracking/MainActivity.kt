@@ -133,7 +133,7 @@ private fun MainNav(vm: MainViewModel) {
             if (current != Tab.MAP.route) TopAppBar(
                 title = { Text(Tab.entries.firstOrNull { it.route == current }?.label ?: if (current == SMART_HOME_ROUTE) "Smart Life" else "Settings") },
                 actions = {
-                    if (current != SETTINGS_ROUTE && current != SMART_HOME_ROUTE) IconButton(onClick = { go(SETTINGS_ROUTE) }) { Icon(Icons.Filled.Settings, "Settings") }
+                    if (current != SETTINGS_ROUTE) IconButton(onClick = { go(SETTINGS_ROUTE) }) { Icon(Icons.Filled.Settings, "Settings") }
                 },
             )
         },
@@ -154,7 +154,7 @@ private fun MainNav(vm: MainViewModel) {
             }
         }
         NavHost(nav, Tab.MAP.route, Modifier.weight(1f)) {
-            composable(Tab.MAP.route) { MapScreen(vm, mapController, wide) }
+            composable(Tab.MAP.route) { MapScreen(vm, mapController, wide) { go(SETTINGS_ROUTE) } }
             composable(Tab.PLACES.route) { PlacesScreen(vm, mapController) }
             composable(Tab.ALERTS.route) { AlertsScreen(vm, mapController) { go(Tab.MAP.route) } }
             composable(Tab.CIRCLE.route) { CircleScreen(vm) }

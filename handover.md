@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.46` (versionCode 46). Tag `v1.0.0-alpha.46` (made by CI). Pre-release.
+- `1.0.0-alpha.47` (versionCode 47). Tag `v1.0.0-alpha.47` (made by CI). Pre-release.
+- alpha.47: Settings button on all pages except Settings. `MapScreen(..., onSettings)` adds a Settings FAB under the map style button (Map page has no top bar). `MainActivity` top bar shows the Settings icon on the Smart Life page too. 129 unit tests.
+- Earlier: `v1.0.0-alpha.46` (map style button).
 - alpha.46: `MapScreen.MapStyleButton` (internal): Layers FAB under Check in, dropdown of `MapStyle` entries (check icon on current), calls `MapStyle.set` (same pref as Settings > Map). Test `ScreensTest.mapStyleButtonSwitchesStyle`. 129 unit tests.
 - Earlier: `v1.0.0-alpha.45` (map styles, weekly tile refresh).
 - alpha.45: "use latest Malaysia map". Map data stays OpenStreetMap (live community data). `GundilApp`: osmdroid `expirationOverrideDuration` = 7 days (`MapStyle.TILE_MAX_AGE_MS`), `MapStyle.load`. `ui/components/MapStyles.kt`: `MapStyle` STANDARD (MAPNIK), CLEAR (`OSM_HOT` https://{a,b,c}.tile.openstreetmap.fr/hot/), SATELLITE (`ESRI_IMAGERY` World_Imagery + `ESRI_LABELS` Reference/World_Boundaries_and_Places overlay; Esri URLs are z/y/x); prefs `gundil_map`; `current` StateFlow. CARTO was tried and dropped: its tiles now say "API KEY REQUIRED" (checked by downloading a KL tile). `OsmMap.rememberMapStyle(mapView)` sets the tile source, inverts colours in dark theme except satellite, adds labels overlay (first) and `CopyrightOverlay` (last) after each overlays.clear(); used by `OsmMap` and `PlacePreviewMap`. Settings > Map: style chips, note, "Refresh map now" (`SqlTileWriter().purgeCache()`). All tile URLs checked here (HTTP 200, KL tile viewed). Test `MapStyleTest`. 128 unit tests (2 PocketBase integration tests skip without PB_URL; CI runs them).

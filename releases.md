@@ -52,3 +52,4 @@ None yet.
 - v1.0.0-alpha.44 — Own server: passwords need 6+ characters (was 8 for accounts and 10 for the dashboard admin in the setup script). Run `git pull` and `scripts/pocketbase.sh install` again.
 - v1.0.0-alpha.45 — Latest map. Map tiles saved on the phone refresh every 7 days, so new roads show. Settings > Map: choose Standard (OpenStreetMap), Clear (Humanitarian OpenStreetMap) or Satellite (Esri imagery with place names), and "Refresh map now" to clear saved tiles. Map credits shown on the map.
 - v1.0.0-alpha.46 — Map style button on the map (layers icon, right side): switch between Standard, Clear and Satellite without opening Settings.
+- v1.0.0-alpha.47 — Settings button on the Map page (gear icon, right side) and on the Smart Life page.
