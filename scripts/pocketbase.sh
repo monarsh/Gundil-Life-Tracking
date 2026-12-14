@@ -11,6 +11,8 @@
 #
 # Options: --version <x.y.z> (PocketBase version)  --dry-run (print commands, change nothing)
 #          --yes (no questions)  --purge (uninstall: delete data too)
+#          --no-magicdns (install: serve on this machine's Tailscale IP, http://100.x.y.z:8090,
+#                         instead of https://<machine>.<tailnet>.ts.net; Tailscale encrypts it)
 # Needs: sudo, curl, unzip, systemd. The phones need the Tailscale app on the same tailnet.
 set -Eeuo pipefail
 
@@ -27,12 +29,13 @@ TAILSCALE="${TAILSCALE:-tailscale}"
 DOWNLOAD="${DOWNLOAD:-https://github.com/pocketbase/pocketbase/releases/download}"
 
 ORIG_ARGS=("$@")
-DRY=0; YES=0; PURGE=0; ARGS=()
+DRY=0; YES=0; PURGE=0; ARGS=(); MODE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --yes|-y) YES=1 ;;
     --purge) PURGE=1 ;;
+    --no-magicdns) MODE=ip ;;
     --version) PB_VERSION="${2:?--version needs x.y.z}"; shift ;;
     -h|--help) ARGS=(help) ;;
     *) ARGS+=("$1") ;;
@@ -40,6 +43,10 @@ while [ $# -gt 0 ]; do
   shift
 done
 CMD="${ARGS[0]:-help}"
+CONF="$PB_HOME/gundil.conf"   # saved choice: MODE=serve (MagicDNS name) or MODE=ip (Tailscale IP)
+if [ -z "$MODE" ]; then MODE="$( [ -f "$CONF" ] && sed -n 's/^MODE=//p' "$CONF" || true)"; fi
+MODE="${MODE:-serve}"
+LISTEN=127.0.0.1               # ip mode: this machine's Tailscale IP (set by ts_ip_setup)
 
 say()  { printf '\n==> %s\n' "$*"; }
 warn() { printf '!! %s\n' "$*" >&2; }
@@ -106,13 +113,13 @@ write_unit() {
   local text
   text="[Unit]
 Description=Gundil Life Tracking server (PocketBase)
-After=network-online.target
-Wants=network-online.target
+After=network-online.target$( [ "$MODE" = ip ] && printf ' tailscaled.service' )
+Wants=network-online.target$( [ "$MODE" = ip ] && printf ' tailscaled.service' )
 
 [Service]
 User=$PB_USER
 Group=$PB_USER
-ExecStart=$PB_HOME/pocketbase serve --http=127.0.0.1:$PORT --dir=$PB_DATA --hooksDir=$PB_HOME/pb_hooks --migrationsDir=$PB_HOME/pb_migrations
+ExecStart=$PB_HOME/pocketbase serve --http=$LISTEN:$PORT --dir=$PB_DATA --hooksDir=$PB_HOME/pb_hooks --migrationsDir=$PB_HOME/pb_migrations
 Restart=always
 RestartSec=5
 NoNewPrivileges=true
@@ -148,7 +155,7 @@ wait_healthy() {
   [ "$DRY" = 1 ] && return 0
   local i
   for i in $(seq 1 30); do
-    curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1 && return 0
+    curl -fsS "http://$LISTEN:$PORT/api/health" >/dev/null 2>&1 && return 0
     sleep 1
   done
   warn "Server did not answer. See: journalctl -u $UNIT -n 50"
@@ -161,7 +168,7 @@ ts_dns() { # this machine's Tailscale name, e.g. home.tail1234.ts.net
   "$TAILSCALE" status --json 2>/dev/null | sed -n 's/.*"DNSName": *"\([^"]*\)".*/\1/p' | head -1 | sed 's/\.$//'
 }
 
-setup_tailscale() {
+ts_install_login() {
   say "Tailscale"
   if ! command -v "$TAILSCALE" >/dev/null; then
     ask "Tailscale is not installed. Install it now (official script from tailscale.com)?" || die "Tailscale is needed."
@@ -172,18 +179,34 @@ setup_tailscale() {
     echo "Sign in to Tailscale (open the link it prints):"
     "$TAILSCALE" up
   fi
+}
+
+# ip mode: PocketBase listens on this machine's Tailscale IPv4 only (not on the LAN or internet).
+ts_ip_setup() {
+  ts_install_login
+  if [ "$DRY" = 1 ]; then LISTEN="<tailscale-ip>"; return; fi
+  LISTEN="$("$TAILSCALE" ip -4 2>/dev/null | head -1)"
+  [ -n "$LISTEN" ] || die "No Tailscale IP. Check: tailscale status"
+  SCHEME=http
+}
+
+setup_tailscale() {
+  ts_install_login
   # HTTPS on the tailnet with a real certificate. Needs MagicDNS + HTTPS on in the admin console.
   if run timeout 90 "$TAILSCALE" serve --bg --https=443 "http://127.0.0.1:$PORT"; then
     SCHEME=https
   else
-    warn "Tailscale HTTPS is off. Turn on MagicDNS and HTTPS: https://login.tailscale.com/admin/dns"
-    warn "Using plain http inside the tailnet for now (Tailscale still encrypts it). Run '$0 install' again later for https."
-    run "$TAILSCALE" serve --bg --http=80 "http://127.0.0.1:$PORT"
-    SCHEME=http
+    warn "Tailscale HTTPS is off. Either turn on MagicDNS and HTTPS: https://login.tailscale.com/admin/dns"
+    warn "or use the Tailscale IP without MagicDNS: $0 install --no-magicdns"
+    exit 1
   fi
 }
 
 app_url() {
+  if [ "$MODE" = ip ]; then
+    local ip; ip="$("$TAILSCALE" ip -4 2>/dev/null | head -1 || true)"
+    echo "http://${ip:-$LISTEN}:$PORT"; return
+  fi
   local dns; dns="$(ts_dns || true)"
   if [ -n "$dns" ]; then echo "${SCHEME:-https}://$dns"; else echo "http://127.0.0.1:$PORT"; fi
 }
@@ -211,18 +234,26 @@ cmd_install() {
   make_user
   run mkdir -p "$PB_DATA"
   run chown -R "$PB_USER:$PB_USER" "$PB_DATA"
+  if [ "$MODE" = ip ]; then ts_ip_setup; fi
   write_unit
+  if [ "$DRY" = 1 ]; then echo "[dry-run] save MODE=$MODE to $CONF"; else echo "MODE=$MODE" > "$CONF"; fi
   pb_as_user migrate up >/dev/null   # makes the database and Gundil collections
   run "$SYSTEMCTL" daemon-reload
   run "$SYSTEMCTL" enable --now "$UNIT"
+  run "$SYSTEMCTL" restart "$UNIT"   # picks up a changed address on a second install
   wait_healthy
-  setup_tailscale
+  if [ "$MODE" = ip ]; then
+    command -v "$TAILSCALE" >/dev/null && run "$TAILSCALE" serve reset >/dev/null 2>&1 || true
+  else
+    setup_tailscale
+  fi
   make_admin
   print_next
 }
 
 cmd_update() {
   need_root
+  if [ "$MODE" = ip ]; then LISTEN="$("$TAILSCALE" ip -4 2>/dev/null | head -1 || echo 127.0.0.1)"; fi
   [ -x "$PB_HOME/pocketbase" ] || [ "$DRY" = 1 ] || die "Not installed. Run: $0 install"
   local cur=""
   [ "$DRY" = 1 ] || cur="$("$PB_HOME/pocketbase" --version 2>/dev/null | awk '{print $NF}')"
@@ -233,8 +264,9 @@ cmd_update() {
 }
 
 cmd_status() {
+  if [ "$MODE" = ip ]; then LISTEN="$("$TAILSCALE" ip -4 2>/dev/null | head -1 || echo 127.0.0.1)"; fi
   "$SYSTEMCTL" --no-pager status "$UNIT" | head -5 || true
-  if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then echo "Health: OK"; else echo "Health: no answer"; fi
+  if curl -fsS "http://$LISTEN:$PORT/api/health" >/dev/null 2>&1; then echo "Health: OK"; else echo "Health: no answer"; fi
   if command -v "$TAILSCALE" >/dev/null; then
     "$TAILSCALE" serve status 2>/dev/null || true
     echo "App address: $(app_url)"
@@ -283,5 +315,5 @@ case "$CMD" in
   admin) cmd_admin ;;
   backup) cmd_backup ;;
   uninstall) cmd_uninstall ;;
-  help|*) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|*) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

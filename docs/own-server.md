@@ -9,6 +9,16 @@ open source, with no write limits. Only devices in your Tailscale network (tailn
 - This repository on that machine: `git clone https://github.com/monarsh/Gundil-Life-Tracking`.
 
 ## Set up the server
+
+### Without MagicDNS (Tailscale IP)
+1. Run: `scripts/pocketbase.sh install --no-magicdns`
+   - PocketBase listens only on this machine's Tailscale IP, port 8090. The LAN and the
+     internet cannot reach it.
+   - App address: `http://100.x.y.z:8090`. Plain http, but Tailscale encrypts all traffic.
+   - The app allows plain http only for Tailscale addresses (100.64.0.0/10).
+2. Note the "App address" it prints. The IP stays the same for this machine.
+
+### With MagicDNS (https name)
 1. Turn on MagicDNS and HTTPS certificates: https://login.tailscale.com/admin/dns
 2. Run: `scripts/pocketbase.sh install`
    - Downloads PocketBase (checks the published SHA-256), copies `server/pocketbase`.
@@ -18,8 +28,8 @@ open source, with no write limits. Only devices in your Tailscale network (tailn
    - Asks for a dashboard admin email and password.
 3. Note the "App address" it prints.
 
-Without Tailscale HTTPS the script uses `http://<machine>.<tailnet>.ts.net`. Tailscale still
-encrypts that traffic. The app allows plain http only for Tailscale addresses.
+If Tailscale HTTPS is off, the script stops and tells you to use `--no-magicdns`.
+To switch mode later, run `install` again with or without `--no-magicdns`. Data stays.
 
 ## Set up each phone
 1. Install the Tailscale app. Sign in to the same tailnet. For family members with their own
