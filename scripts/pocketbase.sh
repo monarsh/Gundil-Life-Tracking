@@ -144,8 +144,8 @@ make_admin() {
   if [ "$DRY" = 1 ]; then printf '[dry-run] pocketbase superuser upsert <email> <password>\n'; return; fi
   if [ ! -t 0 ]; then warn "No terminal: skipped. Later run: $0 admin"; return; fi
   read -r -p "Admin email: " email
-  read -r -s -p "Admin password (10+ characters): " pass; echo
-  [ "${#pass}" -ge 10 ] || die "Password is too short."
+  read -r -s -p "Admin password (6+ characters): " pass; echo
+  [ "${#pass}" -ge 6 ] || die "Password is too short (6+ characters)."
   pb_as_user superuser upsert "$email" "$pass" >/dev/null
   echo "Admin saved."
 }
