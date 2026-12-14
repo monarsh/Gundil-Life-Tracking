@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.47` (versionCode 47). Tag `v1.0.0-alpha.47` (made by CI). Pre-release.
+- `1.0.0-alpha.48` (versionCode 48). Tag `v1.0.0-alpha.48` (made by CI). Pre-release.
+- alpha.48: user photo (Teyes car head unit, wide layout): NavigationRail labels cut on the right. Cause: osmdroid MapView in Compose `AndroidView` draws outside its bounds (not clipped), over the rail. Fix: `modifier.clipToBounds()` on both `AndroidView`s in `OsmMap.kt` (OsmMap, PlacePreviewMap). Test `ui/components/MapClipTest` (Robolectric NATIVE graphics, draws the window to a bitmap; `captureToImage` times out in Robolectric): fails before the fix, passes after. 130 unit tests. Not checked on the head unit yet.
+- Earlier: `v1.0.0-alpha.47` (Settings button on all pages).
 - alpha.47: Settings button on all pages except Settings. `MapScreen(..., onSettings)` adds a Settings FAB under the map style button (Map page has no top bar). `MainActivity` top bar shows the Settings icon on the Smart Life page too. 129 unit tests.
 - Earlier: `v1.0.0-alpha.46` (map style button).
 - alpha.46: `MapScreen.MapStyleButton` (internal): Layers FAB under Check in, dropdown of `MapStyle` entries (check icon on current), calls `MapStyle.set` (same pref as Settings > Map). Test `ScreensTest.mapStyleButtonSwitchesStyle`. 129 unit tests.

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import com.gundil.lifetracking.data.Activity
 import com.gundil.lifetracking.data.ActivityKind
@@ -84,7 +85,7 @@ fun OsmMap(
         if (!centred[0]) { centred[0] = true; mapView.controller.setCenter(GeoPoint(first.lat, first.lng)) }
     }
 
-    AndroidView(factory = { mapView }, modifier = modifier) { map ->
+    AndroidView(factory = { mapView }, modifier = modifier.clipToBounds()) { map ->
         map.overlays.clear()
         styleOverlays.labels?.let { map.overlays.add(it) }
         places.forEach { p ->
@@ -283,7 +284,7 @@ fun PlacePreviewMap(lat: Double, lng: Double, radiusM: Float, modifier: Modifier
         mapView.onResume()
         onDispose { mapView.onPause(); mapView.onDetach() }
     }
-    AndroidView(factory = { mapView }, modifier = modifier) { map ->
+    AndroidView(factory = { mapView }, modifier = modifier.clipToBounds()) { map ->
         val centre = GeoPoint(lat, lng)
         val ring = Polygon.pointsAsCircle(centre, radiusM.toDouble())
         map.overlays.clear()
