@@ -96,6 +96,21 @@ class ScreensTest {
         assertEquals("act2", picked)
     }
 
+    @Test fun mapStyleButtonSwitchesStyle() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val styles = com.gundil.lifetracking.ui.components.MapStyle.Companion
+        val STANDARD = com.gundil.lifetracking.ui.components.MapStyle.STANDARD
+        val SATELLITE = com.gundil.lifetracking.ui.components.MapStyle.SATELLITE
+        styles.set(ctx, STANDARD)
+        compose.setContent { GundilTheme { com.gundil.lifetracking.ui.screens.MapStyleButton() } }
+        compose.onNodeWithContentDescription("Map style").performClick()
+        compose.onNodeWithText("Satellite").performClick()
+        assertEquals(SATELLITE, styles.current.value)
+        styles.load(ctx)
+        assertEquals(SATELLITE, styles.current.value) // saved
+        styles.set(ctx, STANDARD)
+    }
+
     @Test fun settingsScreenShowsDemoModeAndVersion() {
         val vm = vm()
         vm.signIn("ali@example.com", "secret1")

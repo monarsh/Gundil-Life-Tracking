@@ -25,6 +25,8 @@ import androidx.compose.material.icons.filled.Battery2Bar
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.WhereToVote
@@ -131,6 +133,7 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
                 members.firstOrNull { it.uid == me?.uid && it.hasLocation }?.let { focus(it) }
             }) { Icon(Icons.Filled.MyLocation, "My location") }
             SmallFloatingActionButton(onClick = { vm.checkIn() }) { Icon(Icons.Filled.WhereToVote, "Check in") }
+            MapStyleButton()
             if (focused != null) SmallFloatingActionButton(
                 onClick = { follow = !follow },
                 containerColor = if (follow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
@@ -243,6 +246,27 @@ private fun MemberRow(m: Member, isMe: Boolean, selected: Boolean, now: Long, on
             }
             Icon(icon, null, tint = if (m.battery <= 20 && !m.charging) SosRed else MaterialTheme.colorScheme.primary)
             Text("${m.battery}%", style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+
+/** Map button that switches the map style (same setting as Settings > Map). */
+@Composable
+internal fun MapStyleButton() {
+    val context = LocalContext.current
+    val style by com.gundil.lifetracking.ui.components.MapStyle.current.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SmallFloatingActionButton(onClick = { open = true }) { Icon(Icons.Filled.Layers, "Map style") }
+        DropdownMenu(open, { open = false }) {
+            com.gundil.lifetracking.ui.components.MapStyle.entries.forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(s.label, fontWeight = if (s == style) FontWeight.Bold else null) },
+                    leadingIcon = { if (s == style) Icon(Icons.Filled.Check, null) },
+                    onClick = { com.gundil.lifetracking.ui.components.MapStyle.set(context, s); open = false },
+                )
+            }
         }
     }
 }
