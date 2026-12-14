@@ -45,6 +45,7 @@ import com.gundil.lifetracking.ui.components.timeAgo
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
 @Composable
@@ -88,6 +89,9 @@ fun SettingsScreen(vm: MainViewModel, onSmartHome: () -> Unit = {}) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
         Text("Optional. Empty: SOS only alerts your circle. Set a family member or your local emergency number.",
             style = MaterialTheme.typography.bodySmall)
+
+        HorizontalDivider()
+        MapSection()
 
         HorizontalDivider()
         Text("Smart Life", style = MaterialTheme.typography.titleMedium)
@@ -219,4 +223,38 @@ private fun UpdateSection(vm: MainViewModel) {
         Text(if (state is MainViewModel.UpdateState.Checking) "Checking..." else "Check for updates")
     }
     if (state is MainViewModel.UpdateState.UpToDate) Text("You have the newest version.", style = MaterialTheme.typography.bodySmall)
+}
+
+
+/** Map style and tile refresh. Map data is OpenStreetMap, which mappers update every day. */
+@Composable
+private fun MapSection() {
+    val context = LocalContext.current
+    val style by com.gundil.lifetracking.ui.components.MapStyle.current.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var note by remember { mutableStateOf<String?>(null) }
+    Text("Map", style = MaterialTheme.typography.titleMedium)
+    androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        com.gundil.lifetracking.ui.components.MapStyle.entries.forEach { s ->
+            androidx.compose.material3.FilterChip(
+                selected = s == style,
+                onClick = { com.gundil.lifetracking.ui.components.MapStyle.set(context, s) },
+                label = { Text(s.label) },
+            )
+        }
+    }
+    Text("${style.note}. Map data from OpenStreetMap, updated daily. Saved map tiles refresh every 7 days.",
+        style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = {
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val cache = org.osmdroid.tileprovider.modules.SqlTileWriter()
+                    try { cache.purgeCache() } finally { cache.onDetach() }
+                }.getOrDefault(false)
+            }
+            note = if (ok) "Saved map tiles cleared. The map downloads the latest tiles." else "Could not clear saved map tiles."
+        }
+    }) { Text("Refresh map now") }
+    note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }

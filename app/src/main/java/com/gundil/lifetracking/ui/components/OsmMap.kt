@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -65,12 +67,7 @@ fun OsmMap(
             this.controller.setCenter(GeoPoint(3.1390, 101.6869))
         }
     }
-    // Dark theme: invert the tile colours so the map is dark too.
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    LaunchedEffect(dark) {
-        mapView.overlayManager.tilesOverlay.setColorFilter(if (dark) org.osmdroid.views.overlay.TilesOverlay.INVERT_COLORS else null)
-        mapView.invalidate()
-    }
+    val styleOverlays = rememberMapStyle(mapView)
     val iconCache = remember { HashMap<String, BitmapDrawable>() }
     // Markers live across updates, so a new position slides from the old one.
     val markers = remember { HashMap<String, Marker>() }
@@ -89,6 +86,7 @@ fun OsmMap(
 
     AndroidView(factory = { mapView }, modifier = modifier) { map ->
         map.overlays.clear()
+        styleOverlays.labels?.let { map.overlays.add(it) }
         places.forEach { p ->
             map.overlays.add(Polygon(map).apply {
                 points = Polygon.pointsAsCircle(GeoPoint(p.lat, p.lng), p.radiusM.toDouble())
@@ -133,6 +131,7 @@ fun OsmMap(
             slide(map, mk, target)
             map.overlays.add(mk)
         }
+        map.overlays.add(styleOverlays.copyright)
         map.invalidate()
     }
 }
@@ -279,10 +278,7 @@ fun PlacePreviewMap(lat: Double, lng: Double, radiusM: Float, modifier: Modifier
             this.controller.setZoom(16.0)
         }
     }
-    val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    LaunchedEffect(dark) {
-        mapView.overlayManager.tilesOverlay.setColorFilter(if (dark) org.osmdroid.views.overlay.TilesOverlay.INVERT_COLORS else null)
-    }
+    val styleOverlays = rememberMapStyle(mapView)
     DisposableEffect(mapView) {
         mapView.onResume()
         onDispose { mapView.onPause(); mapView.onDetach() }
@@ -291,6 +287,8 @@ fun PlacePreviewMap(lat: Double, lng: Double, radiusM: Float, modifier: Modifier
         val centre = GeoPoint(lat, lng)
         val ring = Polygon.pointsAsCircle(centre, radiusM.toDouble())
         map.overlays.clear()
+        styleOverlays.labels?.let { map.overlays.add(it) }
+        map.overlays.add(styleOverlays.copyright)
         map.overlays.add(Polygon(map).apply {
             points = ring
             fillPaint.color = 0x3300897B
@@ -309,4 +307,41 @@ fun PlacePreviewMap(lat: Double, lng: Double, radiusM: Float, modifier: Modifier
         else map.addOnFirstLayoutListener { _, _, _, _, _ -> map.zoomToBoundingBox(box, false) }
         map.invalidate()
     }
+}
+
+
+/** Overlays that come with the map style: place names (satellite) and the source credit. */
+class StyleOverlays(val labels: org.osmdroid.views.overlay.TilesOverlay?, val copyright: org.osmdroid.views.overlay.CopyrightOverlay)
+
+/**
+ * Applies the chosen [MapStyle] to [mapView] and follows changes (Settings > Map) and the dark
+ * theme. Returns the overlays to add after each `overlays.clear()`.
+ */
+@Composable
+fun rememberMapStyle(mapView: MapView): StyleOverlays {
+    val context = LocalContext.current
+    val style by MapStyle.current.collectAsState()
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    LaunchedEffect(style, dark) {
+        mapView.setTileSource(style.source(dark))
+        mapView.overlayManager.tilesOverlay.setColorFilter(
+            if (dark && style.invertInDark) org.osmdroid.views.overlay.TilesOverlay.INVERT_COLORS else null)
+        mapView.invalidate()
+    }
+    val labels = remember(style) {
+        style.labels?.let { src ->
+            org.osmdroid.views.overlay.TilesOverlay(org.osmdroid.tileprovider.MapTileProviderBasic(context, src), context).apply {
+                loadingBackgroundColor = android.graphics.Color.TRANSPARENT
+                loadingLineColor = android.graphics.Color.TRANSPARENT
+            }
+        }
+    }
+    DisposableEffect(labels) { onDispose { labels?.onDetach(mapView) } }
+    val copyright = remember {
+        org.osmdroid.views.overlay.CopyrightOverlay(context).apply { setAlignRight(true); setTextColor(android.graphics.Color.DKGRAY) }
+    }
+    LaunchedEffect(style, dark) {
+        copyright.setTextColor(if (dark || style == MapStyle.SATELLITE) android.graphics.Color.WHITE else android.graphics.Color.DKGRAY)
+    }
+    return remember(labels) { StyleOverlays(labels, copyright) }
 }
