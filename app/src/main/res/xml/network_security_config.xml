@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Plain http is allowed only so the app can reach a PocketBase server by its Tailscale address
-  (100.x.y.z or name.ts.net). Tailscale encrypts that traffic. The app itself refuses http for
-  any other server (ServerConfig.normalizeUrl). Everything else uses https.
+  Plain http is allowed only so the app can reach a PocketBase server on the home LAN (at home,
+  or away through a Tailscale subnet router). The app itself refuses http for internet servers
+  (ServerConfig.normalizeUrl). Everything else uses https.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

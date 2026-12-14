@@ -76,9 +76,9 @@ fun ServerDialog(config: ServerConfig, onDismiss: () -> Unit) {
                 Choice("Own server (PocketBase)", backend == Backend.POCKETBASE) { backend = Backend.POCKETBASE }
                 if (backend == Backend.POCKETBASE) {
                     OutlinedTextField(url, { url = it; status = null; ok = false }, Modifier.fillMaxWidth(),
-                        label = { Text("Server address") }, placeholder = { Text("https://gundil.tail1234.ts.net") }, singleLine = true,
+                        label = { Text("Server address") }, placeholder = { Text("http://192.168.1.10:8090") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    Text("Turn on Tailscale on this phone first. scripts/pocketbase.sh prints the address.",
+                    Text("At home use Wi-Fi; away, turn on Tailscale (subnet route to home). scripts/pocketbase.sh prints the address.",
                         style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { test() }, enabled = !busy) { Text("Test connection") }
                 }

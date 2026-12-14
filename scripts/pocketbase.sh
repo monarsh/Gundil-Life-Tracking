@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Gundil Life Tracking - own server (PocketBase) behind Tailscale. Run on your Debian/Ubuntu machine.
+# Gundil Life Tracking - own server (PocketBase) on your LAN. Run on your Debian/Ubuntu machine.
+# Phones reach it on the LAN, or away from home through your Tailscale subnet router.
 #
 #   scripts/pocketbase.sh install     Install PocketBase + Gundil server files, start the service,
-#                                     make a dashboard admin, install Tailscale, print the app address
+#                                     make a dashboard admin, print the app address
 #   scripts/pocketbase.sh update      Copy new Gundil server files (and --version binary), restart
-#   scripts/pocketbase.sh status      Service, health, Tailscale address
+#   scripts/pocketbase.sh status      Service, health, app address
 #   scripts/pocketbase.sh admin       Make or reset the dashboard admin (superuser)
 #   scripts/pocketbase.sh backup      Stop, archive the data folder, start (file in the current folder)
 #   scripts/pocketbase.sh uninstall   Stop and remove the service and program; --purge also deletes data
 #
 # Options: --version <x.y.z> (PocketBase version)  --dry-run (print commands, change nothing)
 #          --yes (no questions)  --purge (uninstall: delete data too)
-#          --no-magicdns (install: serve on this machine's Tailscale IP, http://100.x.y.z:8090,
-#                         instead of https://<machine>.<tailnet>.ts.net; Tailscale encrypts it)
-# Needs: sudo, curl, unzip, systemd. The phones need the Tailscale app on the same tailnet.
+#          --listen <ip> (install: listen on one address; default 0.0.0.0 = all, LAN included)
+#          --port <n> (default 8090)
+# Needs: sudo, curl, unzip, systemd. Give the server a fixed LAN IP (DHCP reservation in the router).
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,17 +26,17 @@ PORT="${PORT:-8090}"
 UNIT="gundil-pocketbase"
 UNIT_FILE="${UNIT_FILE:-/etc/systemd/system/$UNIT.service}"
 SYSTEMCTL="${SYSTEMCTL:-systemctl}"
-TAILSCALE="${TAILSCALE:-tailscale}"
 DOWNLOAD="${DOWNLOAD:-https://github.com/pocketbase/pocketbase/releases/download}"
 
 ORIG_ARGS=("$@")
-DRY=0; YES=0; PURGE=0; ARGS=(); MODE=""
+DRY=0; YES=0; PURGE=0; ARGS=(); LISTEN="${LISTEN:-0.0.0.0}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --yes|-y) YES=1 ;;
     --purge) PURGE=1 ;;
-    --no-magicdns) MODE=ip ;;
+    --listen) LISTEN="${2:?--listen needs an IP}"; shift ;;
+    --port) PORT="${2:?--port needs a number}"; shift ;;
     --version) PB_VERSION="${2:?--version needs x.y.z}"; shift ;;
     -h|--help) ARGS=(help) ;;
     *) ARGS+=("$1") ;;
@@ -43,10 +44,8 @@ while [ $# -gt 0 ]; do
   shift
 done
 CMD="${ARGS[0]:-help}"
-CONF="$PB_HOME/gundil.conf"   # saved choice: MODE=serve (MagicDNS name) or MODE=ip (Tailscale IP)
-if [ -z "$MODE" ]; then MODE="$( [ -f "$CONF" ] && sed -n 's/^MODE=//p' "$CONF" || true)"; fi
-MODE="${MODE:-serve}"
-LISTEN=127.0.0.1               # ip mode: this machine's Tailscale IP (set by ts_ip_setup)
+[[ "$PORT" =~ ^[0-9]+$ ]] || { echo "!! --port must be a number" >&2; exit 1; }
+[[ "$LISTEN" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "!! --listen must be an IPv4 address" >&2; exit 1; }
 
 say()  { printf '\n==> %s\n' "$*"; }
 warn() { printf '!! %s\n' "$*" >&2; }
@@ -113,8 +112,8 @@ write_unit() {
   local text
   text="[Unit]
 Description=Gundil Life Tracking server (PocketBase)
-After=network-online.target$( [ "$MODE" = ip ] && printf ' tailscaled.service' )
-Wants=network-online.target$( [ "$MODE" = ip ] && printf ' tailscaled.service' )
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 User=$PB_USER
@@ -155,60 +154,41 @@ wait_healthy() {
   [ "$DRY" = 1 ] && return 0
   local i
   for i in $(seq 1 30); do
-    curl -fsS "http://$LISTEN:$PORT/api/health" >/dev/null 2>&1 && return 0
+    curl -fsS "http://$(health_host):$PORT/api/health" >/dev/null 2>&1 && return 0
     sleep 1
   done
   warn "Server did not answer. See: journalctl -u $UNIT -n 50"
   return 1
 }
 
-# ---- Tailscale ----
+# ---- LAN ----
 
-ts_dns() { # this machine's Tailscale name, e.g. home.tail1234.ts.net
-  "$TAILSCALE" status --json 2>/dev/null | sed -n 's/.*"DNSName": *"\([^"]*\)".*/\1/p' | head -1 | sed 's/\.$//'
+lan_ip() { # this machine's main LAN IPv4 (override with LAN_IP=...)
+  if [ -n "${LAN_IP:-}" ]; then echo "$LAN_IP"; return; fi
+  ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1
 }
 
-ts_install_login() {
-  say "Tailscale"
-  if ! command -v "$TAILSCALE" >/dev/null; then
-    ask "Tailscale is not installed. Install it now (official script from tailscale.com)?" || die "Tailscale is needed."
-    if [ "$DRY" = 1 ]; then echo "[dry-run] curl -fsSL https://tailscale.com/install.sh | sh"
-    else curl -fsSL https://tailscale.com/install.sh | sh; fi
-  fi
-  if [ "$DRY" = 0 ] && ! "$TAILSCALE" status >/dev/null 2>&1; then
-    echo "Sign in to Tailscale (open the link it prints):"
-    "$TAILSCALE" up
-  fi
-}
-
-# ip mode: PocketBase listens on this machine's Tailscale IPv4 only (not on the LAN or internet).
-ts_ip_setup() {
-  ts_install_login
-  if [ "$DRY" = 1 ]; then LISTEN="<tailscale-ip>"; return; fi
-  LISTEN="$("$TAILSCALE" ip -4 2>/dev/null | head -1)"
-  [ -n "$LISTEN" ] || die "No Tailscale IP. Check: tailscale status"
-  SCHEME=http
-}
-
-setup_tailscale() {
-  ts_install_login
-  # HTTPS on the tailnet with a real certificate. Needs MagicDNS + HTTPS on in the admin console.
-  if run timeout 90 "$TAILSCALE" serve --bg --https=443 "http://127.0.0.1:$PORT"; then
-    SCHEME=https
-  else
-    warn "Tailscale HTTPS is off. Either turn on MagicDNS and HTTPS: https://login.tailscale.com/admin/dns"
-    warn "or use the Tailscale IP without MagicDNS: $0 install --no-magicdns"
-    exit 1
-  fi
+# Host to check health on: the listen address, or localhost when listening on all addresses.
+health_host() {
+  local l="$LISTEN"
+  if [ -f "$UNIT_FILE" ]; then l="$(sed -n 's/.*--http=\([^ ]*\):[0-9]*.*/\1/p' "$UNIT_FILE" | head -1)"; fi
+  if [ -z "$l" ] || [ "$l" = 0.0.0.0 ]; then echo 127.0.0.1; else echo "$l"; fi
 }
 
 app_url() {
-  if [ "$MODE" = ip ]; then
-    local ip; ip="$("$TAILSCALE" ip -4 2>/dev/null | head -1 || true)"
-    echo "http://${ip:-$LISTEN}:$PORT"; return
+  local ip; ip="$( [ "$LISTEN" != 0.0.0.0 ] && echo "$LISTEN" || lan_ip)"
+  echo "http://${ip:-<server-lan-ip>}:$PORT"
+}
+
+# Debian with ufw on: the port must be open for phones on the LAN and the Tailscale subnet route.
+open_firewall() {
+  command -v ufw >/dev/null || return 0
+  ufw status 2>/dev/null | grep -q "Status: active" || return 0
+  if ask "Firewall (ufw) is on. Allow port $PORT/tcp so phones can reach the server?"; then
+    run ufw allow "$PORT/tcp"
+  else
+    warn "Port $PORT stays closed. Phones cannot connect until you allow it."
   fi
-  local dns; dns="$(ts_dns || true)"
-  if [ -n "$dns" ]; then echo "${SCHEME:-https}://$dns"; else echo "http://127.0.0.1:$PORT"; fi
 }
 
 print_next() {
@@ -217,9 +197,10 @@ print_next() {
 
 ==> Done. App address: $url
   On each phone:
-   1. Install Tailscale and sign in to the same tailnet (or share this machine to their account).
+   1. At home: Wi-Fi on. Away: Tailscale app on, using your subnet router (route to this LAN).
    2. Open Gundil > Server > Own server (PocketBase) > enter $url > Test connection > Save.
    3. Create an account, then create or join a circle.
+  Give this machine a fixed LAN IP (DHCP reservation in your router), or the address changes.
   Dashboard (admin): $url/_/
   Status: $0 status   Backup: $0 backup
 EOF
@@ -234,26 +215,19 @@ cmd_install() {
   make_user
   run mkdir -p "$PB_DATA"
   run chown -R "$PB_USER:$PB_USER" "$PB_DATA"
-  if [ "$MODE" = ip ]; then ts_ip_setup; fi
   write_unit
-  if [ "$DRY" = 1 ]; then echo "[dry-run] save MODE=$MODE to $CONF"; else echo "MODE=$MODE" > "$CONF"; fi
   pb_as_user migrate up >/dev/null   # makes the database and Gundil collections
   run "$SYSTEMCTL" daemon-reload
   run "$SYSTEMCTL" enable --now "$UNIT"
   run "$SYSTEMCTL" restart "$UNIT"   # picks up a changed address on a second install
   wait_healthy
-  if [ "$MODE" = ip ]; then
-    command -v "$TAILSCALE" >/dev/null && run "$TAILSCALE" serve reset >/dev/null 2>&1 || true
-  else
-    setup_tailscale
-  fi
+  open_firewall
   make_admin
   print_next
 }
 
 cmd_update() {
   need_root
-  if [ "$MODE" = ip ]; then LISTEN="$("$TAILSCALE" ip -4 2>/dev/null | head -1 || echo 127.0.0.1)"; fi
   [ -x "$PB_HOME/pocketbase" ] || [ "$DRY" = 1 ] || die "Not installed. Run: $0 install"
   local cur=""
   [ "$DRY" = 1 ] || cur="$("$PB_HOME/pocketbase" --version 2>/dev/null | awk '{print $NF}')"
@@ -264,15 +238,13 @@ cmd_update() {
 }
 
 cmd_status() {
-  if [ "$MODE" = ip ]; then LISTEN="$("$TAILSCALE" ip -4 2>/dev/null | head -1 || echo 127.0.0.1)"; fi
-  "$SYSTEMCTL" --no-pager status "$UNIT" | head -5 || true
-  if curl -fsS "http://$LISTEN:$PORT/api/health" >/dev/null 2>&1; then echo "Health: OK"; else echo "Health: no answer"; fi
-  if command -v "$TAILSCALE" >/dev/null; then
-    "$TAILSCALE" serve status 2>/dev/null || true
-    echo "App address: $(app_url)"
-  else
-    echo "Tailscale: not installed"
+  if [ -f "$UNIT_FILE" ]; then
+    LISTEN="$(sed -n 's/.*--http=\([^ ]*\):[0-9]*.*/\1/p' "$UNIT_FILE" | head -1)"
+    PORT="$(sed -n 's/.*--http=[^ ]*:\([0-9]*\).*/\1/p' "$UNIT_FILE" | head -1)"
   fi
+  "$SYSTEMCTL" --no-pager status "$UNIT" | head -5 || true
+  if curl -fsS "http://$(health_host):$PORT/api/health" >/dev/null 2>&1; then echo "Health: OK"; else echo "Health: no answer"; fi
+  echo "App address: $(app_url)"
 }
 
 cmd_admin() { need_root; make_admin; }
@@ -293,7 +265,6 @@ cmd_uninstall() {
   run "$SYSTEMCTL" disable --now "$UNIT" || true
   run rm -f "$UNIT_FILE"
   run "$SYSTEMCTL" daemon-reload
-  command -v "$TAILSCALE" >/dev/null && run "$TAILSCALE" serve reset || true
   run rm -rf "$PB_HOME"
   if [ "$PURGE" = 1 ]; then
     if [ "$YES" != 1 ]; then
@@ -315,5 +286,5 @@ case "$CMD" in
   admin) cmd_admin ;;
   backup) cmd_backup ;;
   uninstall) cmd_uninstall ;;
-  help|*) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//' ;;
+  help|*) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

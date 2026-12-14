@@ -1,44 +1,41 @@
-# Own server: PocketBase + Tailscale
+# Own server: PocketBase on your LAN
 
 Run the Gundil backend on your own Debian/Ubuntu machine instead of Firebase. It is free and
-open source, with no write limits. Only devices in your Tailscale network (tailnet) can reach it.
+open source, with no write limits. The server is on your home LAN. Phones reach it at home on
+Wi-Fi, and away from home through your Tailscale subnet router. The server itself needs no
+Tailscale.
 
 ## What you need
-- A Debian/Ubuntu machine that stays on (PC, mini PC, Raspberry Pi 4/5). amd64, arm64 or armv7.
-- A free Tailscale account. Check Tailscale's current free plan limits for users and devices.
-- This repository on that machine: `git clone https://github.com/monarsh/Gundil-Life-Tracking`.
+- A Debian/Ubuntu machine on the LAN that stays on (PC, mini PC, Raspberry Pi 4/5). amd64, arm64 or armv7.
+- A fixed LAN IP for it: make a DHCP reservation in your router.
+- A Tailscale subnet router on the LAN that advertises the LAN subnet (for example 192.168.1.0/24),
+  with the route approved in the Tailscale admin console. Only for use away from home.
+- This repository on the server: `git clone https://github.com/monarsh/Gundil-Life-Tracking`.
 
 ## Set up the server
-
-### Without MagicDNS (Tailscale IP)
-1. Run: `scripts/pocketbase.sh install --no-magicdns`
-   - PocketBase listens only on this machine's Tailscale IP, port 8090. The LAN and the
-     internet cannot reach it.
-   - App address: `http://100.x.y.z:8090`. Plain http, but Tailscale encrypts all traffic.
-   - The app allows plain http only for Tailscale addresses (100.64.0.0/10).
-2. Note the "App address" it prints. The IP stays the same for this machine.
-
-### With MagicDNS (https name)
-1. Turn on MagicDNS and HTTPS certificates: https://login.tailscale.com/admin/dns
-2. Run: `scripts/pocketbase.sh install`
+1. Run: `scripts/pocketbase.sh install`
    - Downloads PocketBase (checks the published SHA-256), copies `server/pocketbase`.
-   - Makes the service `gundil-pocketbase` (listens on 127.0.0.1:8090 only).
-   - Installs Tailscale if missing and signs in.
-   - Runs `tailscale serve`: the app address is `https://<machine>.<tailnet>.ts.net`.
+   - Makes the service `gundil-pocketbase`, listening on port 8090 on all addresses.
+   - Opens port 8090 if the ufw firewall is on (asks first).
    - Asks for a dashboard admin email and password.
-3. Note the "App address" it prints.
+2. Note the "App address" it prints, for example `http://192.168.1.10:8090`.
 
-If Tailscale HTTPS is off, the script stops and tells you to use `--no-magicdns`.
-To switch mode later, run `install` again with or without `--no-magicdns`. Data stays.
+Options: `--listen 192.168.1.10` listens on one address only; `--port 8091` changes the port.
 
 ## Set up each phone
-1. Install the Tailscale app. Sign in to the same tailnet. For family members with their own
-   Tailscale account, share the server machine to them (admin console > Machines > Share).
-2. Keep Tailscale on (Always-on VPN in Android settings helps).
-3. Gundil > sign-in screen > Server > Own server (PocketBase) > enter the address >
+1. Away from home: install the Tailscale app, sign in to your tailnet, and keep it on.
+   Android uses the subnet route to reach the server. At home, Wi-Fi is enough.
+2. Gundil > sign-in screen > Server > Own server (PocketBase) > enter the address >
    Test connection > Save. The app restarts.
-4. Create an account. Create a circle, or join one with its invite code.
-5. Optional: Settings > Backup > Import a settings file exported earlier: places and Smart Life rules come back.
+3. Create an account. Create a circle, or join one with its invite code.
+4. Optional: Settings > Backup > Import a settings file exported earlier: places and Smart Life rules come back.
+
+## Security
+- Plain http: the app allows it only for LAN and Tailscale addresses (192.168.x.x, 10.x.x.x,
+  172.16-31.x.x, 100.64-127.x.x, .lan, .local, .home.arpa, .ts.net). Never for internet servers.
+- Away from home, Tailscale encrypts the traffic up to your subnet router. On the LAN it is
+  plain http: keep your Wi-Fi protected.
+- Do not forward port 8090 on your internet router.
 
 ## Daily use
 - `scripts/pocketbase.sh status`: service, health, address.
@@ -52,7 +49,8 @@ To switch mode later, run `install` again with or without `--no-magicdns`. Data 
 ## Differences from Firebase
 - Accounts and data do not move from Firebase. Everyone makes a new account on the server.
 - No push from the server: alerts come through the app's location service, which stays running.
-- If the server or Tailscale is off, phones keep tracking but cannot send or receive updates.
+- If the server, the LAN or the Tailscale route is down, phones keep tracking but cannot send
+  or receive updates.
 
 ## Server files
 - `server/pocketbase/pb_migrations/`: collections and access rules.

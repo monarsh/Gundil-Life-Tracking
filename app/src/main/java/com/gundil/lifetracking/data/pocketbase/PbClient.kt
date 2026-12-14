@@ -68,7 +68,7 @@ class PbClient(val baseUrl: String, private val prefs: SharedPreferences) {
             if (code >= 400) throw PbException(code, errorText(code, text))
             return if (text.isBlank()) null else JSONObject(text)
         } catch (e: IOException) {
-            throw PbException(0, "Cannot reach the server at $baseUrl. Check that Tailscale is on. (${e.javaClass.simpleName})")
+            throw PbException(0, "Cannot reach the server at $baseUrl. At home, check Wi-Fi; away, check that Tailscale is on. (${e.javaClass.simpleName})")
         } finally {
             conn.disconnect()
         }

@@ -15,8 +15,13 @@ class ServerConfigTest {
         assertEquals("http://gundil.tail1234.ts.net", ServerConfig.normalizeUrl("http://gundil.tail1234.ts.net"))
     }
 
-    @Test fun plainHttpOnlyOnTailscale() {
-        assertTrue(fails("http://192.168.1.10:8090"))
+    @Test fun plainHttpOnlyOnLanOrTailscale() {
+        assertEquals("http://192.168.1.10:8090", ServerConfig.normalizeUrl("http://192.168.1.10:8090"))
+        assertEquals("http://10.0.0.5:8090", ServerConfig.normalizeUrl("http://10.0.0.5:8090"))
+        assertEquals("http://172.20.1.2:8090", ServerConfig.normalizeUrl("http://172.20.1.2:8090"))
+        assertEquals("http://server.lan:8090", ServerConfig.normalizeUrl("http://server.lan:8090"))
+        assertTrue(fails("http://172.32.0.1"))       // not private
+        assertTrue(fails("http://8.8.8.8:8090"))
         assertTrue(fails("http://example.com"))
         assertTrue(fails("http://100.200.1.1"))      // not in 100.64.0.0/10
         assertTrue(fails(""))
@@ -24,11 +29,15 @@ class ServerConfigTest {
         assertTrue(fails("https://x.ts.net/api"))
     }
 
-    @Test fun tailscaleHosts() {
-        assertTrue(ServerConfig.isTailscaleHost("100.64.0.1"))
-        assertTrue(ServerConfig.isTailscaleHost("100.127.255.255"))
-        assertFalse(ServerConfig.isTailscaleHost("100.63.0.1"))
-        assertFalse(ServerConfig.isTailscaleHost("100.128.0.1"))
-        assertFalse(ServerConfig.isTailscaleHost("ts.net.example.com"))
+    @Test fun privateHosts() {
+        assertTrue(ServerConfig.isPrivateHost("100.64.0.1"))
+        assertTrue(ServerConfig.isPrivateHost("100.127.255.255"))
+        assertTrue(ServerConfig.isPrivateHost("192.168.0.1"))
+        assertTrue(ServerConfig.isPrivateHost("Gundil.HOME.ARPA"))
+        assertFalse(ServerConfig.isPrivateHost("100.63.0.1"))
+        assertFalse(ServerConfig.isPrivateHost("100.128.0.1"))
+        assertFalse(ServerConfig.isPrivateHost("192.169.0.1"))
+        assertFalse(ServerConfig.isPrivateHost("ts.net.example.com"))
+        assertFalse(ServerConfig.isPrivateHost("192.168.1.300"))
     }
 }
