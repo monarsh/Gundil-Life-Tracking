@@ -29,14 +29,19 @@ fun timeAgo(ms: Long, now: Long = System.currentTimeMillis()): String {
     }
 }
 
-fun Member.statusLine(): String = buildList {
+fun Member.statusLine(now: Long = System.currentTimeMillis()): String = buildList {
     if (!sharing) add("Location paused")
     else if (!hasLocation) add("Waiting for location")
     else {
-        if (isDriving) add("Driving ${(speedMps * 3.6f).toInt()} km/h")
-        add(timeAgo(updatedAt))
+        if (isLive(now)) add(liveText())
+        else if (isDriving) add("Driving ${(speedMps * 3.6f).toInt()} km/h")
+        add(timeAgo(updatedAt, now))
     }
 }.joinToString(" · ")
+
+/** "Live · Driving 72 km/h" or "Live · Moving 5 km/h". */
+fun Member.liveText(): String =
+    "Live · ${if (moving == Member.LIVE_DRIVING) "Driving" else "Moving"} ${(speedMps * 3.6f).toInt()} km/h"
 
 /** Clock time with seconds, e.g. "08:22:10". */
 fun clock(ms: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String =

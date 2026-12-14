@@ -25,9 +25,23 @@ data class Member(
     val charging: Boolean = false,
     val sharing: Boolean = true,
     val updatedAt: Long = 0L,
+    /** "DRIVING", "MOVING" or blank (still). Set by the member's phone. */
+    val moving: String = "",
+    /** Recent path of the current trip, flat lat, lng, ... (oldest first). Empty when still. */
+    val trail: List<Double> = emptyList(),
 ) {
     val hasLocation: Boolean get() = updatedAt > 0L
-    val isDriving: Boolean get() = speedMps > 6.7f // ~24 km/h
+    val isDriving: Boolean get() = speedMps > 6.7f || moving == LIVE_DRIVING // ~24 km/h
+    /** Moving or driving now, with a fresh fix (under 2 min old). */
+    fun isLive(now: Long = System.currentTimeMillis()): Boolean =
+        sharing && moving.isNotBlank() && now - updatedAt < LIVE_MAX_AGE_MS
+    val trailPoints: List<Pair<Double, Double>> get() = trail.chunked(2).filter { it.size == 2 }.map { it[0] to it[1] }
+
+    companion object {
+        const val LIVE_DRIVING = "DRIVING"
+        const val LIVE_MOVING = "MOVING"
+        const val LIVE_MAX_AGE_MS = 2 * 60_000L
+    }
 }
 
 data class Place(
@@ -66,6 +80,9 @@ data class MyLocation(
     val speedMps: Float,
     val battery: Int,
     val charging: Boolean,
+    /** See [Member.moving] and [Member.trail]. */
+    val moving: String = "",
+    val trail: List<Double> = emptyList(),
 )
 
 data class ChatMessage(

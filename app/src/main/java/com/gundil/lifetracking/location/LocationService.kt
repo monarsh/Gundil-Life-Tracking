@@ -49,6 +49,9 @@ class LocationService : LifecycleService() {
     private val startedAt = System.currentTimeMillis()
     private var lowBatteryReported = false
     private val driveTracker = DriveTracker()
+    private val liveTrail = LiveTrail()
+    /** Live state last sent; a change is sent at once, so maps show start and stop quickly. */
+    private var sentMoving: String? = null
     private val activityTracker = ActivityTracker(placeAt = { lat, lng ->
         GeofenceSync.places().filter { com.gundil.lifetracking.car.distanceM(it.lat, it.lng, lat, lng) <= it.radiusM }
             .minByOrNull { com.gundil.lifetracking.car.distanceM(it.lat, it.lng, lat, lng) }?.name
@@ -78,6 +81,9 @@ class LocationService : LifecycleService() {
         // Trackers run here, in fix order; only the writes run in the coroutine.
         val drive = driveTracker.onFix(loc.latitude, loc.longitude, loc.speed, loc.time)
         val done = activityTracker.onFix(loc.latitude, loc.longitude, loc.accuracy, loc.speed, loc.time)
+        liveTrail.onFix(loc.latitude, loc.longitude, loc.accuracy, loc.speed, mode == PowerMode.DRIVING, activityTracker.isStaying)
+        val liveMoving = liveTrail.moving
+        val liveTrailNow = liveTrail.trail
         lifecycleScope.launch {
             runCatching {
                 drive?.let { repo.recordDrive(it) }
@@ -89,9 +95,11 @@ class LocationService : LifecycleService() {
                     repo.postAlert(AlertType.LEAVE, "$me left ${p.name}", placeId = p.id)
                 }
                 val shown = steady(loc)
-                if (!gate.shouldPublish(shown.latitude, shown.longitude, now, force)) return@runCatching
+                if (!gate.shouldPublish(shown.latitude, shown.longitude, now, force || liveMoving != sentMoving)) return@runCatching
+                sentMoving = liveMoving
                 val (battery, charging) = Battery.read(this@LocationService)
-                repo.publishLocation(MyLocation(shown.latitude, shown.longitude, shown.accuracy, loc.speed, battery, charging))
+                repo.publishLocation(MyLocation(shown.latitude, shown.longitude, shown.accuracy, loc.speed, battery, charging,
+                    liveMoving, liveTrailNow))
                 LocationStatus.update { it.copy(lastSentAt = System.currentTimeMillis(), lastError = null) }
                 if (battery in 0..15 && !charging && !lowBatteryReported) {
                     lowBatteryReported = true

@@ -92,9 +92,12 @@ class DemoRepository : Repository {
                     val i = m.uid.last().digitToIntOrNull() ?: 1
                     val r = 0.004 * i
                     val driving = i == 1
+                    val lat = centerLat + r * sin(t * i)
+                    val lng = centerLng + r * cos(t * i)
                     m.copy(
-                        lat = centerLat + r * sin(t * i),
-                        lng = centerLng + r * cos(t * i),
+                        lat = lat, lng = lng,
+                        moving = if (driving) Member.LIVE_DRIVING else "",
+                        trail = if (driving) (m.trail + listOf(lat, lng)).takeLast(40) else emptyList(),
                         speedMps = if (driving) 12f + Random.nextFloat() * 4 else Random.nextFloat() * 1.5f,
                         battery = if (m.charging) minOf(100, m.battery + 1) else maxOf(1, m.battery - if (Random.nextInt(10) == 0) 1 else 0),
                         updatedAt = System.currentTimeMillis(),
@@ -153,7 +156,7 @@ class DemoRepository : Repository {
         if (historyPoints.value.isEmpty()) { centerLat = location.lat; centerLng = location.lng }
         val now = System.currentTimeMillis()
         val self = Member("me", user.name, location.lat, location.lng, location.accuracy, location.speedMps,
-            location.battery, location.charging, true, now)
+            location.battery, location.charging, true, now, location.moving, location.trail)
         members.update { all -> all.mapValues { (_, l) -> l.filterNot { it.uid == "me" } + self } }
         historyPoints.update { (it + LocationPoint(location.lat, location.lng, now)).takeLast(500) }
     }

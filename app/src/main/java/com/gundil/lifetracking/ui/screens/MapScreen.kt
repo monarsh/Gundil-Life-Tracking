@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Battery2Bar
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.WhereToVote
 import androidx.compose.material3.AlertDialog
@@ -43,6 +44,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +64,7 @@ import com.gundil.lifetracking.ui.components.OsmMap
 import com.gundil.lifetracking.ui.components.colorFor
 import com.gundil.lifetracking.ui.components.dayKey
 import com.gundil.lifetracking.ui.components.initials
+import com.gundil.lifetracking.ui.components.liveText
 import com.gundil.lifetracking.ui.components.statusLine
 import com.gundil.lifetracking.ui.theme.SosRed
 
@@ -82,16 +87,28 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
     val dayActivities = remember(memberActivities, day) { activitiesOn(memberActivities, day) }
     val context = LocalContext.current
 
+    // Clock for "live" labels: a member stops being live 2 min after the last fix.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(10_000); now = System.currentTimeMillis() } }
+    // Follow mode: the map keeps the focused member in the centre as new positions arrive.
+    var follow by remember { mutableStateOf(false) }
+
     fun focus(m: Member) {
         vm.focusedMember.value = m.uid
+        follow = m.isLive()
         if (m.hasLocation) mapController.animateTo(m.lat, m.lng)
+    }
+    val followed = members.firstOrNull { it.uid == focused }
+    LaunchedEffect(follow, followed?.lat, followed?.lng) {
+        if (follow && followed != null && followed.hasLocation) mapController.follow(followed.lat, followed.lng)
     }
 
     Box(Modifier.fillMaxSize()) {
         OsmMap(
             members, places, history, mapController, ::focus, Modifier.fillMaxSize(),
             activities = dayActivities, selectedActivity = picked,
-            onActivityClick = { picked = it.id },
+            onActivityClick = { picked = it.id; follow = false },
+            now = now,
         )
 
         // Circle switcher
@@ -114,7 +131,12 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
                 members.firstOrNull { it.uid == me?.uid && it.hasLocation }?.let { focus(it) }
             }) { Icon(Icons.Filled.MyLocation, "My location") }
             SmallFloatingActionButton(onClick = { vm.checkIn() }) { Icon(Icons.Filled.WhereToVote, "Check in") }
-            if (focused != null) SmallFloatingActionButton(onClick = { vm.focusedMember.value = null }) {
+            if (focused != null) SmallFloatingActionButton(
+                onClick = { follow = !follow },
+                containerColor = if (follow) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if (follow) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+            ) { Icon(Icons.Filled.Navigation, if (follow) "Stop following" else "Follow member") }
+            if (focused != null) SmallFloatingActionButton(onClick = { vm.focusedMember.value = null; follow = false }) {
                 Icon(Icons.Filled.Timeline, "Hide history")
             }
         }
@@ -126,11 +148,12 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
                     memberName = focusedMember?.name ?: memberActivities.firstOrNull()?.name ?: "Member",
                     all = memberActivities, day = day, selected = picked,
                     onDay = { k ->
-                        day = k; picked = null
+                        day = k; picked = null; follow = false
                         mapController.fit(activitiesOn(memberActivities, k).flatMap { a -> a.points.ifEmpty { listOf(a.lat to a.lng) } })
                     },
-                    onSelect = { a -> picked = a.id; mapController.fit(a.points.ifEmpty { listOf(a.lat to a.lng) }) },
-                    onClose = { vm.focusedMember.value = null },
+                    live = focusedMember?.takeIf { it.isLive(now) }?.liveText(),
+                    onSelect = { a -> picked = a.id; follow = false; mapController.fit(a.points.ifEmpty { listOf(a.lat to a.lng) }) },
+                    onClose = { vm.focusedMember.value = null; follow = false },
                 )
             } else Surface(mod, shape = RoundedCornerShape(20.dp), shadowElevation = 8.dp) {
                 LazyColumn(Modifier.padding(vertical = 8.dp)) {
@@ -139,7 +162,7 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
                             style = MaterialTheme.typography.labelLarge)
                     }
                     items(members.sortedBy { if (it.uid == me?.uid) "" else it.name }, key = { it.uid }) { m ->
-                        MemberRow(m, isMe = m.uid == me?.uid, selected = m.uid == focused) { focus(m) }
+                        MemberRow(m, isMe = m.uid == me?.uid, selected = m.uid == focused, now = now) { focus(m) }
                     }
                 }
             }
@@ -192,7 +215,7 @@ fun MapScreen(vm: MainViewModel, mapController: MapController, wide: Boolean = f
 }
 
 @Composable
-private fun MemberRow(m: Member, isMe: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun MemberRow(m: Member, isMe: Boolean, selected: Boolean, now: Long, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
@@ -205,7 +228,12 @@ private fun MemberRow(m: Member, isMe: Boolean, selected: Boolean, onClick: () -
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(if (isMe) "${m.name} (you)" else m.name, fontWeight = FontWeight.SemiBold)
-            Text(m.statusLine(), style = MaterialTheme.typography.bodySmall)
+            val live = m.isLive(now)
+            Text(
+                m.statusLine(now), style = MaterialTheme.typography.bodySmall,
+                color = if (live) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified,
+                fontWeight = if (live) FontWeight.SemiBold else null,
+            )
         }
         if (m.battery >= 0) {
             val icon = when {

@@ -66,6 +66,8 @@ fun ActivityPanel(
     onSelect: (Activity) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** For example "Live · Driving 72 km/h" while the member moves now; null when not live. */
+    live: String? = null,
 ) {
     val list = activitiesOn(all, day)
     Column(modifier.padding(vertical = 8.dp)) {
@@ -73,6 +75,10 @@ fun ActivityPanel(
             Text("$memberName · activity", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close activity") }
         }
+        if (live != null) Text(
+            "● $live", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
+        )
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(activityDays(all), key = { it.first }) { (k, t) ->
                 FilterChip(selected = k == day, onClick = { onDay(k) }, label = { Text(dayLabel(t)) })

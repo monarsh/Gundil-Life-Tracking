@@ -29,6 +29,8 @@ import org.osmdroid.views.overlay.Polyline
 class MapController { var map: MapView? = null
     fun center(): GeoPoint? = map?.mapCenter?.let { GeoPoint(it.latitude, it.longitude) }
     fun animateTo(lat: Double, lng: Double, zoom: Double = 16.0) { map?.controller?.apply { setZoom(zoom); animateTo(GeoPoint(lat, lng)) } }
+    /** Moves the map centre to the point and keeps the zoom (follow mode). */
+    fun follow(lat: Double, lng: Double) { map?.controller?.animateTo(GeoPoint(lat, lng)) }
     /** Zooms to show all [points]; one point zooms to it. */
     fun fit(points: List<Pair<Double, Double>>) {
         val m = map ?: return
@@ -50,6 +52,8 @@ fun OsmMap(
     activities: List<Activity> = emptyList(),
     selectedActivity: String? = null,
     onActivityClick: (Activity) -> Unit = {},
+    /** Clock for live state; pass a ticking value so trails vanish when a member stops being live. */
+    now: Long = System.currentTimeMillis(),
 ) {
     val context = LocalContext.current
     val mapView = remember {
@@ -68,6 +72,8 @@ fun OsmMap(
         mapView.invalidate()
     }
     val iconCache = remember { HashMap<String, BitmapDrawable>() }
+    // Markers live across updates, so a new position slides from the old one.
+    val markers = remember { HashMap<String, Marker>() }
     val centred = remember { booleanArrayOf(false) }
 
     DisposableEffect(mapView) {
@@ -101,19 +107,62 @@ fun OsmMap(
             })
         }
         drawActivities(map, context, iconCache, activities, selectedActivity, onActivityClick)
-        members.filter { it.hasLocation && it.sharing }.forEach { m ->
+        val shown = members.filter { it.hasLocation && it.sharing }
+        // Live trails under the pins: the recent path of members who move now.
+        shown.filter { it.isLive(now) && it.trail.size >= 2 }.forEach { m ->
+            map.overlays.add(Polyline(map).apply {
+                setPoints(m.trailPoints.map { GeoPoint(it.first, it.second) } + GeoPoint(m.lat, m.lng))
+                outlinePaint.color = (colorFor(m.uid).toArgb() and 0x00FFFFFF) or 0xCC000000.toInt()
+                outlinePaint.strokeWidth = 10f
+                outlinePaint.strokeCap = Paint.Cap.ROUND
+                outlinePaint.strokeJoin = Paint.Join.ROUND
+                setOnClickListener { _, _, _ -> onMemberClick(m); true }
+            })
+        }
+        markers.keys.retainAll(shown.map { it.uid }.toSet())
+        shown.forEach { m ->
             val key = "${m.uid}|${m.name}|${m.battery / 10}|${m.isDriving}"
             val icon = iconCache.getOrPut(key) { avatarIcon(context, m) }
-            map.overlays.add(Marker(map).apply {
-                position = GeoPoint(m.lat, m.lng)
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                this.icon = icon
-                title = m.name
-                setOnMarkerClickListener { _, _ -> onMemberClick(m); true }
-            })
+            val target = GeoPoint(m.lat, m.lng)
+            val mk = markers.getOrPut(m.uid) {
+                Marker(map).apply { position = target; setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM) }
+            }
+            mk.icon = icon
+            mk.title = m.name
+            mk.setOnMarkerClickListener { _, _ -> onMemberClick(m); true }
+            slide(map, mk, target)
+            map.overlays.add(mk)
         }
         map.invalidate()
     }
+}
+
+private class Slide(val to: GeoPoint, val animator: android.animation.ValueAnimator)
+
+/** Slides [mk] to [to] over about a second. Jumps over 5 km (a first fix after a long gap). */
+private fun slide(map: MapView, mk: Marker, to: GeoPoint) {
+    val last = mk.relatedObject as? Slide
+    if (last != null && last.to.latitude == to.latitude && last.to.longitude == to.longitude) return // same target
+    if (last == null && mk.position.latitude == to.latitude && mk.position.longitude == to.longitude) return
+    last?.animator?.cancel()
+    val start = GeoPoint(mk.position.latitude, mk.position.longitude)
+    if (com.gundil.lifetracking.car.distanceM(start.latitude, start.longitude, to.latitude, to.longitude) > 5_000) {
+        mk.position = to; mk.relatedObject = null; return
+    }
+    val anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 1_200
+        interpolator = android.view.animation.LinearInterpolator()
+        addUpdateListener { a ->
+            val f = a.animatedValue as Float
+            mk.position = GeoPoint(
+                start.latitude + (to.latitude - start.latitude) * f,
+                start.longitude + (to.longitude - start.longitude) * f,
+            )
+            map.invalidate()
+        }
+    }
+    mk.relatedObject = Slide(to, anim)
+    anim.start()
 }
 
 const val WALK_COLOR = 0xFF43A047.toInt()

@@ -14,8 +14,10 @@ enum class PowerMode(
     val minMoveM: Double,
     val heartbeatMs: Long,
 ) {
-    DRIVING("Driving: GPS every 10 s", Accuracy.HIGH, 10_000, 5_000, 50.0, 60_000),
-    MOVING("Moving: every 30 s", Accuracy.BALANCED, 30_000, 15_000, 10.0, 120_000),
+    /** Live: members see the car move almost in real time. */
+    DRIVING("Driving, live: GPS every 5 s", Accuracy.HIGH, 5_000, 2_000, 15.0, 30_000),
+    /** Live: GPS while walking or riding; Wi-Fi and cell fixes are too rough for a live trail. */
+    MOVING("Moving, live: GPS every 10 s", Accuracy.HIGH, 10_000, 5_000, 10.0, 60_000),
     STILL("Still: every 3 min", Accuracy.BALANCED, 180_000, 60_000, 30.0, 600_000),
     /** Motion sensor says still: GPS and Wi-Fi scans rest. The sensor wakes us when the phone moves. */
     RESTING("Still (motion sensor): every 15 min", Accuracy.LOW, 900_000, 300_000, 100.0, 900_000),

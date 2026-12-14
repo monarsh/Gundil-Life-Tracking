@@ -70,4 +70,18 @@ class FormatTest {
         assertEquals("Fri 11 Dec", com.gundil.lifetracking.ui.components.dayLabel(now - 2 * day, now, kl))
         assertEquals(20261213, com.gundil.lifetracking.ui.components.dayKey(now, kl))
     }
+
+    @Test fun liveStatus() {
+        val now = 1_797_150_125_000L
+        val m = Member("u1", "Ayah", 3.1, 101.6, 5f, 20f, 80, false, true, now - 10_000, moving = Member.LIVE_DRIVING)
+        assertEquals(true, m.isLive(now))
+        assertEquals("Live · Driving 72 km/h · just now", m.statusLine(now))
+        assertEquals("Live · Moving 5 km/h · just now", m.copy(moving = Member.LIVE_MOVING, speedMps = 1.5f).statusLine(now))
+        // Old fix: not live any more.
+        val old = m.copy(updatedAt = now - 3 * 60_000)
+        assertEquals(false, old.isLive(now))
+        assertEquals("Driving 72 km/h · 3 min ago", old.statusLine(now))
+        assertEquals(false, m.copy(moving = "").isLive(now))
+        assertEquals(false, m.copy(sharing = false).isLive(now))
+    }
 }

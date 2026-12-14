@@ -192,6 +192,7 @@ class FirebaseRepository : Repository {
             "uid" to me.uid, "name" to me.name, "lat" to location.lat, "lng" to location.lng,
             "accuracy" to location.accuracy, "speedMps" to location.speedMps, "battery" to location.battery,
             "charging" to location.charging, "sharing" to true, "updatedAt" to now,
+            "moving" to location.moving, "trail" to location.trail,
         )
         val circles = circleIds()
         circles.forEach {
