@@ -8,6 +8,7 @@ import com.gundil.lifetracking.data.AlertType
 import com.gundil.lifetracking.data.MyLocation
 import com.gundil.lifetracking.data.Place
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -44,6 +45,14 @@ class PocketBaseIntegrationTest {
         a.publishLocation(MyLocation(3.139, 101.687, 8f, 20f, 77, false, "DRIVING", listOf(3.13, 101.68, 3.139, 101.687)))
         val me = withTimeout(10_000) { members.first { it.firstOrNull()?.hasLocation == true } }.first()
         assertEquals(77, me.battery); assertEquals("DRIVING", me.moving); assertEquals(4, me.trail.size)
+        // Only a realtime event (no reload) can deliver this second change to the open list.
+        val updates = kotlinx.coroutines.flow.MutableStateFlow(-1)
+        val watch = launch { members.collect { l -> l.firstOrNull()?.let { updates.value = it.battery } } }
+        withTimeout(10_000) { updates.first { it == 77 } }
+        kotlinx.coroutines.delay(3_000) // stream connected and subscribed
+        a.publishLocation(MyLocation(3.140, 101.688, 8f, 0f, 55, true, "", emptyList()))
+        withTimeout(10_000) { updates.first { it == 55 } }
+        watch.cancel()
 
         val placeId = a.addPlace(circle.id, Place("", "Home", 3.139, 101.687, 150f))
         a.updatePlace(circle.id, Place(placeId, "Rumah", 3.139, 101.687, 300f))

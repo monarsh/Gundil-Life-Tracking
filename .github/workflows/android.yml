@@ -29,9 +29,27 @@ jobs:
         if: env.GOOGLE_SERVICES_JSON != ''
         run: echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
 
+      - name: Start test PocketBase server (own-server backend)
+        # Same version and checksum check as scripts/pocketbase.sh; data is thrown away.
+        run: |
+          V=$(grep -oP '^PB_VERSION="\K[^"]+' scripts/pocketbase.sh)
+          Z=pocketbase_${V}_linux_amd64.zip
+          curl -fsSL -o "/tmp/$Z" "https://github.com/pocketbase/pocketbase/releases/download/v$V/$Z"
+          curl -fsSL -o /tmp/checksums.txt "https://github.com/pocketbase/pocketbase/releases/download/v$V/checksums.txt"
+          (cd /tmp && grep " $Z\$" checksums.txt | sha256sum -c)
+          unzip -q -o "/tmp/$Z" pocketbase -d /tmp/pb
+          /tmp/pb/pocketbase serve --http=127.0.0.1:8090 --dir=/tmp/pb/data \
+            --hooksDir=server/pocketbase/pb_hooks --migrationsDir=server/pocketbase/pb_migrations > /tmp/pb/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8090/api/health && break; sleep 1; done
+          echo "PB_URL=http://127.0.0.1:8090" >> "$GITHUB_ENV"
+
+      - name: PocketBase server rules tests
+        run: node --test server/pocketbase/test/rules.test.mjs
+
       - name: Unit and screen tests
         # Robolectric downloads Android jars at test time. Maven Central sometimes refuses
         # (rate limit), so use Google's mirror of it first; retry once on Maven Central.
+        # PB_URL (above) also runs PocketBaseIntegrationTest against the test server.
         run: |
           ./gradlew testDebugUnitTest --no-daemon -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/ \
             || ./gradlew testDebugUnitTest --no-daemon

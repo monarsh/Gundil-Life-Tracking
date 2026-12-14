@@ -48,16 +48,33 @@ class PbRealtime(private val client: PbClient, private val scope: CoroutineScope
 
     /** Reconnects, for example after sign-in, so subscriptions use the new token. */
     @Synchronized fun restart() {
-        job?.cancel(); job = null
-        conn?.disconnect()
+        stop()
         topicsChanged()
     }
+
+    /**
+     * Ends the stream. The close runs on a background thread: closing a connection that another
+     * thread reads can block until the server ends the stream (up to 5 min).
+     */
+    private fun stop() {
+        job?.cancel(); job = null
+        clientId = null
+        val c = conn ?: return
+        conn = null
+        scope.launch(Dispatchers.IO) { runCatching { c.disconnect() } }
+    }
+
+    private var stopJob: Job? = null
 
     private fun topics(): List<String> = listeners.filterValues { it.isNotEmpty() }.keys.sorted()
 
     @Synchronized private fun topicsChanged() {
-        if (topics().isEmpty() || client.token == null) {
-            job?.cancel(); job = null; conn?.disconnect(); return
+        stopJob?.cancel(); stopJob = null
+        if (client.token == null) { stop(); return }
+        if (topics().isEmpty()) {
+            // Screens often swap lists: wait a little before closing the stream.
+            stopJob = scope.launch { delay(5_000); synchronized(this@PbRealtime) { if (topics().isEmpty()) stop() } }
+            return
         }
         if (job?.isActive == true) {
             val id = clientId ?: return
@@ -102,8 +119,8 @@ class PbRealtime(private val client: PbClient, private val scope: CoroutineScope
                 }
             }
         } finally {
-            c.disconnect()
-            conn = null
+            if (conn === c) conn = null
+            runCatching { c.disconnect() }
         }
     }
 

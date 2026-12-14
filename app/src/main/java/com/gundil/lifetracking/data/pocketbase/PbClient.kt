@@ -53,7 +53,7 @@ class PbClient(val baseUrl: String, private val prefs: SharedPreferences) {
     fun request(method: String, path: String, body: JSONObject? = null): JSONObject? {
         val conn = open(path)
         try {
-            conn.requestMethod = method
+            setMethod(conn, method)
             conn.connectTimeout = 15_000
             conn.readTimeout = 20_000
             conn.setRequestProperty("Accept", "application/json")
@@ -88,6 +88,13 @@ class PbClient(val baseUrl: String, private val prefs: SharedPreferences) {
     }
 
     companion object {
+        /** Android supports PATCH; the desktop JVM (unit tests) does not, so set it directly there. */
+        private fun setMethod(conn: HttpURLConnection, method: String) {
+            try { conn.requestMethod = method } catch (e: java.net.ProtocolException) {
+                HttpURLConnection::class.java.getDeclaredField("method").apply { isAccessible = true }.set(conn, method)
+            }
+        }
+
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
         /** Short message for the user from a PocketBase error body. */

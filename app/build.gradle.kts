@@ -24,8 +24,8 @@ android {
         applicationId = "com.gundil.lifetracking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "1.0.0-alpha.40"
+        versionCode = 41
+        versionName = "1.0.0-alpha.41"
     }
 
     signingConfigs {
@@ -61,6 +61,8 @@ android {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
             // Optional: -ProbolectricRepo=<maven url> when Maven Central rate-limits downloads.
+            // The JVM HTTP client has no PATCH; PbClient sets it by reflection in JVM tests only.
+            all { it.jvmArgs("--add-opens", "java.base/java.net=ALL-UNNAMED") }
             (project.findProperty("robolectricRepo") as String?)?.let { repo ->
                 all { it.systemProperty("robolectric.dependency.repo.url", repo) }
             }
