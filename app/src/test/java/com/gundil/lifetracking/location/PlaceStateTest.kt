@@ -36,12 +36,46 @@ class PlaceStateTest {
         assertTrue(state.onEnter("home"))
     }
 
+    private fun fix(lat: Double, acc: Float = 30f, speed: Float = 0f) = state.onFix(listOf(home), lat, 101.0, acc, speed)
+
     @Test fun serviceFixConfirmsMissedDeparture() {
         state.onEnter("home")
-        assertEquals(emptyList<Place>(), state.onFix(listOf(home), 3.003, 101.0, 300f))  // rough fix: no proof
-        assertEquals(listOf(home), state.onFix(listOf(home), 3.003, 101.0, 30f))
-        assertEquals(emptyList<Place>(), state.onFix(listOf(home), 3.004, 101.0, 30f))   // once only
+        assertEquals(emptyList<Place>(), fix(3.003, acc = 300f).left)  // rough fix: no proof
+        assertEquals(listOf(home), fix(3.003).left)
+        assertEquals(emptyList<Place>(), fix(3.004).left)              // once only
         assertTrue(state.onEnter("home"))
+    }
+
+    @Test fun serviceFixPostsMissedArrival() {
+        fix(3.003)                                                     // outside: recorded
+        assertEquals(listOf(home), fix(3.0005).arrived)                // 55 m from centre
+        assertEquals(emptyList<Place>(), fix(3.0002).arrived)          // once only
+        assertFalse(state.onEnter("home"))                             // late geofence ENTER: no second alert
+    }
+
+    @Test fun unknownStateInsideIsOnlyRecorded() {
+        val c = fix(3.0)                                               // app opened at home
+        assertEquals(emptyList<Place>(), c.arrived)
+        assertEquals(emptyList<Place>(), c.left)
+        assertFalse(state.onEnter("home"))
+    }
+
+    @Test fun drivingPastIsNotArrival() {
+        fix(3.003)
+        assertEquals(emptyList<Place>(), fix(3.0, speed = 20f).arrived)  // 72 km/h through the place
+        assertEquals(listOf(home), fix(3.0, speed = 2f).arrived)
+    }
+
+    @Test fun roughFixDoesNotArrive() {
+        fix(3.003)
+        assertEquals(emptyList<Place>(), fix(3.0, acc = 300f).arrived)
+    }
+
+    @Test fun failedAlertIsTriedAgain() {
+        fix(3.003)
+        assertEquals(listOf(home), fix(3.0).arrived)
+        state.undo("home", inside = true)                              // post failed (no network)
+        assertEquals(listOf(home), fix(3.0).arrived)
     }
 
     @Test fun unknownStateArrives() = assertTrue(state.onEnter("school"))

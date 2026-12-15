@@ -54,3 +54,4 @@ None yet.
 - v1.0.0-alpha.46 — Map style button on the map (layers icon, right side): switch between Standard, Clear and Satellite without opening Settings.
 - v1.0.0-alpha.47 — Settings button on the Map page (gear icon, right side) and on the Smart Life page.
 - v1.0.0-alpha.48 — Fix: on wide screens (car head units, tablets) the map no longer covers the left tab bar.
+- v1.0.0-alpha.49 — Fix: "arrived at <place>" now also comes from the app's own GPS fixes, not only from Android geofences. Works on car units that sleep soon after parking. Failed alerts are sent again with the next fix.

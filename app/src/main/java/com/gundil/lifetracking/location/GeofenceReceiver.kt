@@ -39,7 +39,7 @@ class GeofenceReceiver : BroadcastReceiver() {
                     if (arrive) {
                         if (state.onEnter(placeId)) runCatching {
                             repo.postAlert(AlertType.ARRIVE, "$name arrived at $placeName", placeId = placeId)
-                        }
+                        }.onFailure { state.undo(placeId, inside = true) }
                     } else {
                         val place = GeofenceSync.place(context, placeId) ?: return@forEach
                         // Use the fix that triggered the exit; if it is fuzzy, ask for a fresh one (max 8 s).
@@ -52,7 +52,7 @@ class GeofenceReceiver : BroadcastReceiver() {
                         }
                         if (state.onExit(place, loc?.latitude, loc?.longitude, loc?.accuracy)) runCatching {
                             repo.postAlert(AlertType.LEAVE, "$name left $placeName", placeId = placeId)
-                        }
+                        }.onFailure { state.undo(placeId, inside = false) }
                     }
                 }
             } finally {

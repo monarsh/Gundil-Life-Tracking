@@ -91,8 +91,17 @@ class LocationService : LifecycleService() {
                 // A real departure that Android's exit event missed or that was too fuzzy to trust.
                 val me = repo.currentUser.value?.name
                 val fresh = System.currentTimeMillis() - loc.time < 2 * 60_000L // not an old cached fix
-                if (me != null && fresh) placeState.onFix(GeofenceSync.places(), loc.latitude, loc.longitude, loc.accuracy).forEach { p ->
-                    repo.postAlert(AlertType.LEAVE, "$me left ${p.name}", placeId = p.id)
+                // Arrivals too: the geofence ENTER can come late, or never on a car unit that sleeps after parking.
+                if (me != null && fresh) {
+                    val changes = placeState.onFix(GeofenceSync.places(), loc.latitude, loc.longitude, loc.accuracy, loc.speed)
+                    changes.arrived.forEach { p ->
+                        runCatching { repo.postAlert(AlertType.ARRIVE, "$me arrived at ${p.name}", placeId = p.id) }
+                            .onFailure { placeState.undo(p.id, inside = true) }
+                    }
+                    changes.left.forEach { p ->
+                        runCatching { repo.postAlert(AlertType.LEAVE, "$me left ${p.name}", placeId = p.id) }
+                            .onFailure { placeState.undo(p.id, inside = false) }
+                    }
                 }
                 val shown = steady(loc)
                 if (!gate.shouldPublish(shown.latitude, shown.longitude, now, force || liveMoving != sentMoving)) return@runCatching

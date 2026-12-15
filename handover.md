@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.48` (versionCode 48). Tag `v1.0.0-alpha.48` (made by CI). Pre-release.
+- `1.0.0-alpha.49` (versionCode 49). Tag `v1.0.0-alpha.49` (made by CI). Pre-release.
+- alpha.49: user report: at a saved place, no "arrived" alert (device: Teyes car head unit). Arrivals came only from Android geofence ENTER (can be minutes late; a car unit sleeps seconds after parking; `setInitialTrigger(0)` gives no ENTER when already inside). Now `PlaceState.onFix(places, lat, lng, acc, speed)` returns `Changes(arrived, left)`: arrive = fix accuracy <= 100 m, inside max(radius,100 m), speed <= 8.3 m/s (`PASS_BY_MPS`, drive-past filter), last state outside; unknown state is only recorded (no alert at app start, so Smart Life arrive rules do not run). `LocationService` posts ARRIVE and LEAVE from it. `PlaceState.undo` after a failed `postAlert` (service and `GeofenceReceiver`), so the next fix tries again. `PlaceState` calls are under one lock (receiver and service). Geofence ENTER still works; the shared state stops double alerts. Tests: `PlaceStateTest` (5 new). 135 unit tests. Not checked on the head unit yet.
+- Earlier: `v1.0.0-alpha.48` (map clip fix).
 - alpha.48: user photo (Teyes car head unit, wide layout): NavigationRail labels cut on the right. Cause: osmdroid MapView in Compose `AndroidView` draws outside its bounds (not clipped), over the rail. Fix: `modifier.clipToBounds()` on both `AndroidView`s in `OsmMap.kt` (OsmMap, PlacePreviewMap). Test `ui/components/MapClipTest` (Robolectric NATIVE graphics, draws the window to a bitmap; `captureToImage` times out in Robolectric): fails before the fix, passes after. 130 unit tests. Not checked on the head unit yet.
 - Earlier: `v1.0.0-alpha.47` (Settings button on all pages).
 - alpha.47: Settings button on all pages except Settings. `MapScreen(..., onSettings)` adds a Settings FAB under the map style button (Map page has no top bar). `MainActivity` top bar shows the Settings icon on the Smart Life page too. 129 unit tests.
