@@ -46,10 +46,27 @@ jobs:
       - name: PocketBase server rules tests
         run: node --test server/pocketbase/test/rules.test.mjs
 
+      - name: Start test Supabase (Supabase backend)
+        # Local Supabase in Docker (database, auth, REST, realtime) with server/supabase/gundil.sql.
+        # If it cannot start (for example an image download limit), SB_URL stays unset and
+        # SupabaseIntegrationTest is skipped; the build goes on.
+        run: |
+          set +e
+          mkdir -p /tmp/sb && cd /tmp/sb
+          npx -y supabase@3.6.0 init --force < /dev/null > /dev/null
+          if timeout 600 npx -y supabase@3.6.0 start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta,storage-api > start.log 2>&1; then
+            cd "$GITHUB_WORKSPACE"
+            PGPASSWORD=postgres psql -h 127.0.0.1 -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f server/supabase/gundil.sql \
+              && KEY=$(cd /tmp/sb && npx -y supabase@3.6.0 status -o json | jq -r '.PUBLISHABLE_KEY // .ANON_KEY') \
+              && echo "SB_URL=http://127.0.0.1:54321" >> "$GITHUB_ENV" && echo "SB_KEY=$KEY" >> "$GITHUB_ENV"
+          else
+            tail -20 start.log; echo "::warning::Supabase did not start; SupabaseIntegrationTest is skipped."
+          fi
+
       - name: Unit and screen tests
         # Robolectric downloads Android jars at test time. Maven Central sometimes refuses
         # (rate limit), so use Google's mirror of it first; retry once on Maven Central.
-        # PB_URL (above) also runs PocketBaseIntegrationTest against the test server.
+        # PB_URL and SB_URL (above) also run the PocketBase and Supabase integration tests.
         run: |
           ./gradlew testDebugUnitTest --no-daemon -ProbolectricRepo=https://maven-central.storage-download.googleapis.com/maven2/ \
             || ./gradlew testDebugUnitTest --no-daemon

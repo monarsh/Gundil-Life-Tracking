@@ -2,6 +2,7 @@ package com.gundil.lifetracking.location
 
 import com.gundil.lifetracking.data.Member
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -42,5 +43,17 @@ class LiveTrailTest {
         repeat(100) { i -> t.onFix(lat0 + i * 0.001, lng0, 5f, 20f, drivingMode = true, staying = false) }
         assertEquals(120, t.trail.size)
         assertEquals(lat0 + 99 * 0.001, t.trail[118], 1e-9)
+    }
+
+    @Test fun trailGoesEveryThirtySeconds() {
+        val g = TrailGate()
+        val t = listOf(3.0, 101.0, 3.001, 101.0)
+        assertTrue(g.shouldSend(t, "DRIVING", 0))          // first
+        assertFalse(g.shouldSend(t, "DRIVING", 10_000))    // server keeps the last trail
+        assertFalse(g.shouldSend(t, "DRIVING", 20_000))
+        assertTrue(g.shouldSend(t, "DRIVING", 30_000))
+        assertTrue(g.shouldSend(emptyList(), "", 35_000))   // stopped: clear at once
+        assertFalse(g.shouldSend(emptyList(), "", 90_000))  // still empty: nothing to send
+        assertTrue(g.shouldSend(t, "MOVING", 95_000))       // moving again
     }
 }

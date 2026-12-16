@@ -206,7 +206,8 @@ class PocketBaseRepository(context: Context, url: String) : Repository {
         val data = JSONObject()
             .put("name", me.name).put("lat", location.lat).put("lng", location.lng).put("accuracy", location.accuracy.toDouble())
             .put("speedMps", location.speedMps.toDouble()).put("battery", location.battery).put("charging", location.charging)
-            .put("sharing", true).put("updatedAt", now).put("moving", location.moving).put("trail", JSONArray(location.trail))
+            .put("sharing", true).put("updatedAt", now).put("moving", location.moving)
+        location.trail?.let { data.put("trail", JSONArray(it)) }
         val circles = circleIds()
         circles.forEach { writeMember(it, data) }
         // History: at most every 5 min, and only after a 50 m move (as in the Firebase backend).

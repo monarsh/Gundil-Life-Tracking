@@ -34,6 +34,7 @@ Android Auto hides apps not installed from Google Play. Do this once on the phon
 - **Demo mode** (default): no backend. Simulated family circle. Sign in with any email and a 6+ character password. Join code `GUNDIL`.
 - **Live mode**: real accounts and sharing through Firebase. Release APKs from v1.0.0-alpha.15 use Live mode (project `gundil-life-1`).
 - **Own server** (from v1.0.0-alpha.41): your own PocketBase server on your LAN; away from home through your Tailscale subnet router. Free, open source, no write limits. Choose it with the Server button on the sign-in screen. Guide: `docs/own-server.md`. Setup: `scripts/pocketbase.sh install`.
+- **Supabase** (from v1.0.0-alpha.50): free hosted Postgres with live updates. Works on any internet, no home server. Choose it with the Server button. Guide: `docs/supabase.md`. Setup: run `server/supabase/gundil.sql` once in the Supabase SQL Editor.
 
 ## Enable live mode
 1. Create a Firebase project. Add an Android app with package `com.gundil.lifetracking`.

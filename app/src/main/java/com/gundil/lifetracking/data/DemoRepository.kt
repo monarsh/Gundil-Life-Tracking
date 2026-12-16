@@ -157,7 +157,8 @@ class DemoRepository : Repository {
         if (historyPoints.value.isEmpty()) { centerLat = location.lat; centerLng = location.lng }
         val now = System.currentTimeMillis()
         val self = Member("me", user.name, location.lat, location.lng, location.accuracy, location.speedMps,
-            location.battery, location.charging, true, now, location.moving, location.trail)
+            location.battery, location.charging, true, now, location.moving,
+            location.trail ?: members.value.values.flatten().firstOrNull { it.uid == "me" }?.trail.orEmpty())
         members.update { all -> all.mapValues { (_, l) -> l.filterNot { it.uid == "me" } + self } }
         historyPoints.update { (it + LocationPoint(location.lat, location.lng, now)).takeLast(500) }
     }

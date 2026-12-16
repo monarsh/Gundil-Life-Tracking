@@ -14,8 +14,8 @@ enum class PowerMode(
     val minMoveM: Double,
     val heartbeatMs: Long,
 ) {
-    /** Live: members see the car move almost in real time. */
-    DRIVING("Driving, live: GPS every 5 s", Accuracy.HIGH, 5_000, 2_000, 15.0, 30_000),
+    /** Live: members see the car move almost in real time (sent at most every 10 s, see [publishEveryMs]). */
+    DRIVING("Driving, live: GPS every 5 s", Accuracy.HIGH, 5_000, 2_000, 30.0, 30_000),
     /** Live: GPS while walking or riding; Wi-Fi and cell fixes are too rough for a live trail. */
     MOVING("Moving, live: GPS every 10 s", Accuracy.HIGH, 10_000, 5_000, 10.0, 60_000),
     STILL("Still: every 3 min", Accuracy.BALANCED, 180_000, 60_000, 30.0, 600_000),
@@ -25,6 +25,8 @@ enum class PowerMode(
     SAVER_STILL("Battery saver, still: every 10 min", Accuracy.BALANCED, 600_000, 300_000, 50.0, 1_200_000),
     ;
     val saver: Boolean get() = this == SAVER_MOVING || this == SAVER_STILL
+    /** Shortest time between two sends. Driving: 10 s halves server messages and data; the map slides the pin between them. */
+    val publishEveryMs: Long get() = if (this == DRIVING) 10_000L else 0L
     /** Few wake-ups: let Android batch fixes. */
     val batched: Boolean get() = saver || this == RESTING
 }

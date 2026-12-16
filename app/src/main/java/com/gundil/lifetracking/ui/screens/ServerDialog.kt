@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.gundil.lifetracking.data.Backend
 import com.gundil.lifetracking.data.ServerConfig
 import com.gundil.lifetracking.data.pocketbase.PocketBaseRepository
+import com.gundil.lifetracking.data.supabase.SupabaseRepository
 import kotlinx.coroutines.launch
 
 /** Button that shows the current server and opens [ServerDialog]. */
@@ -37,13 +38,12 @@ fun ServerButton(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val config = remember { ServerConfig(context) }
     var open by remember { mutableStateOf(false) }
-    val label = if (config.backend == Backend.POCKETBASE && config.url.isNotBlank()) "Server: ${config.url}" else "Server: Firebase"
-    TextButton(onClick = { open = true }, modifier = modifier) { Text(label) }
+    TextButton(onClick = { open = true }, modifier = modifier) { Text(config.label) }
     if (open) ServerDialog(config) { open = false }
 }
 
 /**
- * Choose Firebase or your own PocketBase server. Save checks the server, then restarts the app,
+ * Choose Firebase, Supabase or your own PocketBase server. Save checks the server, then restarts the app,
  * because the backend is picked at start. You sign in again on the new server.
  */
 @Composable
@@ -52,6 +52,8 @@ fun ServerDialog(config: ServerConfig, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var backend by remember { mutableStateOf(config.backend) }
     var url by remember { mutableStateOf(config.url) }
+    var sbUrl by remember { mutableStateOf(config.supabaseUrl) }
+    var sbKey by remember { mutableStateOf(config.supabaseKey) }
     var status by remember { mutableStateOf<String?>(null) }
     var ok by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -67,13 +69,36 @@ fun ServerDialog(config: ServerConfig, onDismiss: () -> Unit) {
         }
     }
 
+    fun testSupabase(then: (String, String) -> Unit = { _, _ -> }) {
+        val cleanUrl = runCatching { ServerConfig.normalizeUrl(sbUrl) }.getOrElse { status = it.message; ok = false; return }
+        val cleanKey = runCatching { ServerConfig.normalizeKey(sbKey) }.getOrElse { status = it.message; ok = false; return }
+        busy = true; status = "Checking $cleanUrl ..."
+        scope.launch {
+            val error = SupabaseRepository.check(context, cleanUrl, cleanKey)
+            busy = false; ok = error == null
+            status = error ?: "Supabase OK."
+            if (ok) then(cleanUrl, cleanKey)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Server") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice("Firebase (Google)", backend == Backend.FIREBASE) { backend = Backend.FIREBASE }
+                Choice("Supabase (free cloud)", backend == Backend.SUPABASE) { backend = Backend.SUPABASE }
                 Choice("Own server (PocketBase)", backend == Backend.POCKETBASE) { backend = Backend.POCKETBASE }
+                if (backend == Backend.SUPABASE) {
+                    OutlinedTextField(sbUrl, { sbUrl = it; status = null; ok = false }, Modifier.fillMaxWidth(),
+                        label = { Text("Project URL") }, placeholder = { Text("https://abcdefgh.supabase.co") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    OutlinedTextField(sbKey, { sbKey = it; status = null; ok = false }, Modifier.fillMaxWidth(),
+                        label = { Text("Publishable key") }, placeholder = { Text("sb_publishable_...") }, singleLine = true)
+                    Text("Supabase dashboard: Project Settings > Data API (URL) and API Keys (publishable key). Run server/supabase/gundil.sql once first.",
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { testSupabase() }, enabled = !busy) { Text("Test connection") }
+                }
                 if (backend == Backend.POCKETBASE) {
                     OutlinedTextField(url, { url = it; status = null; ok = false }, Modifier.fillMaxWidth(),
                         label = { Text("Server address") }, placeholder = { Text("http://192.168.1.10:8090") }, singleLine = true,
@@ -89,8 +114,13 @@ fun ServerDialog(config: ServerConfig, onDismiss: () -> Unit) {
         },
         confirmButton = {
             Button(enabled = !busy, onClick = {
-                if (backend == Backend.FIREBASE) { config.backend = Backend.FIREBASE; restartApp(context) }
-                else test { clean -> config.url = clean; config.backend = Backend.POCKETBASE; restartApp(context) }
+                when (backend) {
+                    Backend.FIREBASE -> { config.backend = Backend.FIREBASE; restartApp(context) }
+                    Backend.SUPABASE -> testSupabase { u, k ->
+                        config.supabaseUrl = u; config.supabaseKey = k; config.backend = Backend.SUPABASE; restartApp(context)
+                    }
+                    Backend.POCKETBASE -> test { clean -> config.url = clean; config.backend = Backend.POCKETBASE; restartApp(context) }
+                }
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

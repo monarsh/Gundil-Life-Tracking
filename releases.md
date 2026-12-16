@@ -55,3 +55,4 @@ None yet.
 - v1.0.0-alpha.47 — Settings button on the Map page (gear icon, right side) and on the Smart Life page.
 - v1.0.0-alpha.48 — Fix: on wide screens (car head units, tablets) the map no longer covers the left tab bar.
 - v1.0.0-alpha.49 — Fix: "arrived at <place>" now also comes from the app's own GPS fixes, not only from Android geofences. Works on car units that sleep soon after parking. Failed alerts are sent again with the next fix.
+- v1.0.0-alpha.50 — New server choice: Supabase (free cloud, works on any internet). Guide: docs/supabase.md. Less data for all servers: while driving, location goes at most every 10 s or 30 m, and the trail at most every 30 s.

@@ -28,4 +28,12 @@ class PublishGateTest {
         g.shouldPublish(3.0, 101.0, t0)
         assertTrue(g.shouldPublish(3.0, 101.0, t0 + 1_000, force = true))
     }
+
+    @Test fun drivingSendsAtMostEveryTenSeconds() {
+        val g = PublishGate(minMoveM = 30.0, heartbeatMs = 30_000, minIntervalMs = 10_000)
+        assertTrue(g.shouldPublish(3.0, 101.0, t0))
+        assertFalse(g.shouldPublish(3.001, 101.0, t0 + 5_000))  // 111 m, but only 5 s later
+        assertTrue(g.shouldPublish(3.002, 101.0, t0 + 10_000))
+        assertTrue(g.shouldPublish(3.002, 101.0, t0 + 11_000, force = true)) // live state change: at once
+    }
 }

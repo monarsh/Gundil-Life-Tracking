@@ -80,9 +80,9 @@ data class MyLocation(
     val speedMps: Float,
     val battery: Int,
     val charging: Boolean,
-    /** See [Member.moving] and [Member.trail]. */
+    /** See [Member.moving] and [Member.trail]. A null trail means "not changed": the stored trail stays (saves data). */
     val moving: String = "",
-    val trail: List<Double> = emptyList(),
+    val trail: List<Double>? = emptyList(),
 )
 
 data class ChatMessage(

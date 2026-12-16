@@ -44,3 +44,21 @@ class LiveTrail(
         while (pts.size > maxPoints) pts.removeFirst()
     }
 }
+
+/**
+ * Decides when to send the trail with a location update. The trail is the biggest part of the
+ * update, so it goes at most every [everyMs]; between, the server keeps the last trail and the
+ * map draws a line from its end to the pin. Sent at once when live state changes or the trail
+ * is cleared. Pure logic, unit tested.
+ */
+class TrailGate(private val everyMs: Long = 30_000L) {
+    private var sentAt = Long.MIN_VALUE / 2
+    private var sentEmpty = true
+    private var sentMoving: String? = null
+
+    fun shouldSend(trail: List<Double>, moving: String, now: Long): Boolean {
+        val send = trail.isEmpty() != sentEmpty || moving != sentMoving || (trail.isNotEmpty() && now - sentAt >= everyMs)
+        if (send) { sentAt = now; sentEmpty = trail.isEmpty(); sentMoving = moving }
+        return send
+    }
+}

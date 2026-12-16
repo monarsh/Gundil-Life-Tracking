@@ -57,6 +57,7 @@ class LocationService : LifecycleService() {
             .minByOrNull { com.gundil.lifetracking.car.distanceM(it.lat, it.lng, lat, lng) }?.name
     })
     private val gate = PublishGate()
+    private val trailGate = TrailGate()
     private val motion = MotionState()
     private val settings by lazy { Settings(this) }
     private var mode: PowerMode? = null
@@ -106,9 +107,10 @@ class LocationService : LifecycleService() {
                 val shown = steady(loc)
                 if (!gate.shouldPublish(shown.latitude, shown.longitude, now, force || liveMoving != sentMoving)) return@runCatching
                 sentMoving = liveMoving
+                val trail = if (trailGate.shouldSend(liveTrailNow, liveMoving, now)) liveTrailNow else null
                 val (battery, charging) = Battery.read(this@LocationService)
                 repo.publishLocation(MyLocation(shown.latitude, shown.longitude, shown.accuracy, loc.speed, battery, charging,
-                    liveMoving, liveTrailNow))
+                    liveMoving, trail))
                 LocationStatus.update { it.copy(lastSentAt = System.currentTimeMillis(), lastError = null) }
                 if (battery in 0..15 && !charging && !lowBatteryReported) {
                     lowBatteryReported = true
@@ -206,6 +208,7 @@ class LocationService : LifecycleService() {
         mode = next
         gate.minMoveM = next.minMoveM
         gate.heartbeatMs = next.heartbeatMs
+        gate.minIntervalMs = next.publishEveryMs
         LocationStatus.update { it.copy(powerMode = next.label) }
         // No minimum distance: a phone that stays at home must still report (heartbeat).
         // Balanced power uses Wi-Fi and cell towers, so it works indoors and saves battery.

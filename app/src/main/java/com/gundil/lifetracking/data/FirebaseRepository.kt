@@ -189,12 +189,13 @@ class FirebaseRepository : Repository {
         val me = currentUser.value ?: return
         if (!sharing) return
         val now = System.currentTimeMillis()
-        val data = mapOf(
+        val data = mutableMapOf<String, Any?>(
             "uid" to me.uid, "name" to me.name, "lat" to location.lat, "lng" to location.lng,
             "accuracy" to location.accuracy, "speedMps" to location.speedMps, "battery" to location.battery,
             "charging" to location.charging, "sharing" to true, "updatedAt" to now,
-            "moving" to location.moving, "trail" to location.trail,
+            "moving" to location.moving,
         )
+        location.trail?.let { data["trail"] = it }
         val circles = circleIds()
         circles.forEach {
             db.collection("circles").document(it).collection("members").document(me.uid).set(data, SetOptions.merge())

@@ -40,4 +40,15 @@ class ServerConfigTest {
         assertFalse(ServerConfig.isPrivateHost("ts.net.example.com"))
         assertFalse(ServerConfig.isPrivateHost("192.168.1.300"))
     }
+
+    @Test fun supabaseKeys() {
+        assertEquals("sb_publishable_abc", ServerConfig.normalizeKey(" sb_publishable_abc "))
+        val anon = "eyJhbGciOiJIUzI1NiJ9." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"role":"anon"}""".toByteArray()) + ".sig"
+        assertEquals(anon, ServerConfig.normalizeKey(anon))
+        val service = "eyJhbGciOiJIUzI1NiJ9." + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"role":"service_role"}""".toByteArray()) + ".sig"
+        assertTrue(runCatching { ServerConfig.normalizeKey(service) }.exceptionOrNull()!!.message!!.contains("service_role"))
+        assertTrue(runCatching { ServerConfig.normalizeKey("sb_secret_x") }.exceptionOrNull()!!.message!!.contains("secret key"))
+        assertTrue(runCatching { ServerConfig.normalizeKey("hello") }.isFailure)
+        assertTrue(runCatching { ServerConfig.normalizeKey("") }.isFailure)
+    }
 }

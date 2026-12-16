@@ -24,8 +24,8 @@ android {
         applicationId = "com.gundil.lifetracking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
-        versionName = "1.0.0-alpha.49"
+        versionCode = 50
+        versionName = "1.0.0-alpha.50"
     }
 
     signingConfigs {
@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.messaging)
     implementation(libs.osmdroid)
+    implementation(libs.okhttp)
     implementation(libs.androidx.car.app)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
