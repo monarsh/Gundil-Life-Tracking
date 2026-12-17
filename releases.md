@@ -57,3 +57,4 @@ None yet.
 - v1.0.0-alpha.49 — Fix: "arrived at <place>" now also comes from the app's own GPS fixes, not only from Android geofences. Works on car units that sleep soon after parking. Failed alerts are sent again with the next fix.
 - v1.0.0-alpha.50 — New server choice: Supabase (free cloud, works on any internet). Guide: docs/supabase.md. Less data for all servers: while driving, location goes at most every 10 s or 30 m, and the trail at most every 30 s.
 - v1.0.0-alpha.51 — Move to new server: when you switch between Firebase, Supabase and PocketBase, the app saves your places, chat and alerts (last 30 days) and copies them into your circle on the new server. Smart Life rules follow the new places.
+- v1.0.0-alpha.52 — Fix: with Supabase or PocketBase, Firebase push is now off on the phone (token removed, Firebase signed out). Notifications come from the active server.

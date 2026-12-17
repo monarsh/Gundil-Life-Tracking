@@ -24,8 +24,8 @@ android {
         applicationId = "com.gundil.lifetracking"
         minSdk = 26
         targetSdk = 35
-        versionCode = 51
-        versionName = "1.0.0-alpha.51"
+        versionCode = 52
+        versionName = "1.0.0-alpha.52"
     }
 
     signingConfigs {

@@ -8,7 +8,9 @@
 - Repo: `monarsh/Gundil-Life-Tracking` (public, renamed from `Gundil-Life360`). Branch: `main`.
 
 ## Current version
-- `1.0.0-alpha.51` (versionCode 51). Tag `v1.0.0-alpha.51` (made by CI). Pre-release.
+- `1.0.0-alpha.52` (versionCode 52). Tag `v1.0.0-alpha.52` (made by CI). Pre-release.
+- alpha.52: user: "Push notification still using firebase after switching to Supabase?". Cause: the Firebase Messaging library and an old Firebase Auth session stayed active; `PushService.onNewToken` saved tokens to Firestore whatever the server. (Real FCM pushes need the Cloud Function on Blaze; project is on Spark, so notifications the user sees come from `LocationService`, which reads the active repository.) Fix: `ServiceLocator` calls `PushTokens.stopFirebase` when the repository is not Firebase (FCM auto-init off, token removed from users/{uid}.fcmTokens, token deleted, Firebase signed out). `PushService` ignores tokens and messages unless `PushTokens.firebaseActive` (ServerConfig backend FIREBASE). `PushTokens.register` turns auto-init back on (switch back to Firebase). No new tests (Firebase SDK calls); 147 unit tests pass (Supabase/move tests rerun after restarting the local stack).
+- Earlier: `v1.0.0-alpha.51` (Move to new server).
 - alpha.51: "Move to new server" (user asked to sync settings and data across Firebase, PocketBase and Supabase; live 3-way sync advised against (3x writes, Firebase 20k/day, different ids); user chose Move with chat and alerts).
   - Settings were already phone-local (prefs), so they always survive a switch. Server data moved: places, chat, alerts (last 30 days, `SettingsBackup.CHAT_DAYS`). Not moved: accounts, circles, members, history, activity, drives.
   - `backup/ServerMove.kt`: `save` (before switch; `SettingsBackup.export(withChat = true, includeKeys = true)` into `filesDir/server_move.json` with `from` label), `pending` (counts), `run(context, repo, circleId)` (import then delete), `discard`.

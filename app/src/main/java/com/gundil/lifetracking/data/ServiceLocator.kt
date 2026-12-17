@@ -17,7 +17,10 @@ object ServiceLocator {
                     com.gundil.lifetracking.data.supabase.SupabaseRepository(context.applicationContext, server.supabaseUrl, server.supabaseKey)
                 firebaseReady -> FirebaseRepository()
                 else -> DemoRepository()
-            }.also { repo = it }
+            }.also {
+                repo = it
+                if (it !is FirebaseRepository && firebaseReady) PushTokens.stopFirebase(context.applicationContext)
+            }
         }
     }
 }

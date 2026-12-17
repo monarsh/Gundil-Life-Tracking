@@ -11,10 +11,12 @@ import com.gundil.lifetracking.data.PushTokens
  */
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        PushTokens.save(token)
+        if (PushTokens.firebaseActive(this)) PushTokens.save(token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // A push from Firebase while another server is in use is stale: ignore it.
+        if (!PushTokens.firebaseActive(this)) return
         val d = message.data
         val type = d["type"] ?: AlertType.INFO.name
         val title = d["title"] ?: getString(com.gundil.lifetracking.R.string.app_name)
