@@ -234,6 +234,17 @@ class SupabaseRepository(context: Context, url: String, key: String, prefsName: 
             .put("text", text.trim().take(2000)).put("from_name", me.name).put("created_at", System.currentTimeMillis()), prefer = "return=minimal")
     }
 
+    override suspend fun importMessage(circleId: String, message: ChatMessage) {
+        val me = currentUser.value ?: return
+        client.call("POST", "/rest/v1/messages", JSONObject().put("circle_id", circleId).put("user_id", me.uid)
+            .put("text", message.text.take(2000)).put("from_name", message.fromName).put("created_at", message.createdAt), prefer = "return=minimal")
+    }
+
+    override suspend fun importAlert(circleId: String, alert: Alert) {
+        val me = currentUser.value ?: return
+        client.call("POST", "/rest/v1/alerts", SbMapping.alertJson(circleId, alert.copy(fromUid = me.uid)), prefer = "return=minimal")
+    }
+
     private fun weekAgo() = System.currentTimeMillis() - 7 * 86_400_000L
 
     override fun drives(circleId: String): Flow<List<Drive>> {

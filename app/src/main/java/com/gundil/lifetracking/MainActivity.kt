@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.message.value = null } }
                 Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { pad ->
                     Box(Modifier.padding(pad)) {
-                        if (user == null) AuthScreen(vm) else { RequestPermissions(vm); MainNav(vm) }
+                        if (user == null) AuthScreen(vm) else { RequestPermissions(vm); MainNav(vm); com.gundil.lifetracking.ui.screens.MoveDialog(vm) }
                         UpdateDialog(vm)
                     }
                 }

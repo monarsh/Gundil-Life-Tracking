@@ -113,6 +113,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (enabled) LocationService.start(getApplication()) else LocationService.stop(getApplication())
     }
 
+    /** Data saved before a server switch, waiting to be copied here ([ServerMove]). */
+    val pendingMove = MutableStateFlow(com.gundil.lifetracking.backup.ServerMove.pending(getApplication()))
+    /** "Later" hides the move question until the app starts again. */
+    val moveLater = MutableStateFlow(false)
+
+    fun moveData() = run {
+        val app = getApplication<Application>()
+        val cid = circle.value?.id ?: error("Create or join a circle first.")
+        val s = com.gundil.lifetracking.backup.ServerMove.run(app, repo, cid)
+        pendingMove.value = null
+        settings.selectedCircleId?.let { selectedId.value = it }
+        message.value = "Moved: ${s.placesAdded} places, ${s.messagesAdded} messages, ${s.alertsAdded} alerts" +
+            (if (s.placesKept > 0) " (${s.placesKept} places were already here)" else "")
+    }
+
+    fun discardMove() {
+        com.gundil.lifetracking.backup.ServerMove.discard(getApplication())
+        pendingMove.value = null
+    }
+
     /** Writes all settings to [uri] (a file the user picked). */
     fun exportSettings(uri: android.net.Uri, includeKeys: Boolean) = run {
         val app = getApplication<Application>()

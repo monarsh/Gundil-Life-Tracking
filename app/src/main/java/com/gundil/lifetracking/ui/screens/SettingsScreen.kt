@@ -101,6 +101,8 @@ fun SettingsScreen(vm: MainViewModel, onSmartHome: () -> Unit = {}) {
         HorizontalDivider()
         Text("Mode: ${vm.repo.backendLabel}", style = MaterialTheme.typography.bodySmall)
         ServerButton()
+        val pendingMove by vm.pendingMove.collectAsState()
+        if (pendingMove != null) OutlinedButton(onClick = { vm.moveLater.value = false }) { Text("Move data from old server") }
         HorizontalDivider()
         BackupSection(vm)
 

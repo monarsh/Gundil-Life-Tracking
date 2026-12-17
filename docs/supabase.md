@@ -31,6 +31,26 @@ You need no home server and no Tailscale: it works on any internet connection.
 
 To run the SQL file again after an app update, repeat step 3. The file is safe to run again.
 
+## Move from Firebase or PocketBase
+
+The app moves your places, chat and alerts when you switch servers:
+
+1. Sign in on the old server. Tap **Server**, choose the new server, then **Save**.
+   - The app saves your places, chat and alerts (last 30 days) and your settings, then restarts.
+2. Make your account on the new server.
+3. One person creates the circle. Use the same name as before: the data goes to the circle with the same name.
+4. The others join with the new invite code.
+5. In the **Move to new server** question, tap **Move**.
+   - It also shows in Settings: **Move data from old server**.
+   - Places already there are not doubled, so each family member can tap Move.
+   - Smart Life rules follow the new places.
+
+Limits of the move:
+- Accounts and circles do not move: each person makes a new account.
+- Copied chat and alerts are stored as sent by you, with the original name and time.
+- Alerts from the last 10 minutes do not move, so Smart Life rules do not run again.
+- Location history, activity and drives do not move: they fill again within days.
+
 ## Free plan limits
 
 | Limit | Free plan | Gundil use (family of 4, about 2 h driving each a day) |

@@ -243,6 +243,17 @@ class FirebaseRepository : Repository {
         db.collection("circles").document(circleId).collection("messages").add(msg).await()
     }
 
+    override suspend fun importMessage(circleId: String, message: ChatMessage) {
+        val me = currentUser.value ?: return
+        db.collection("circles").document(circleId).collection("messages")
+            .add(message.copy(id = "", fromUid = me.uid, text = message.text.take(2000))).await()
+    }
+
+    override suspend fun importAlert(circleId: String, alert: Alert) {
+        val me = currentUser.value ?: return
+        db.collection("circles").document(circleId).collection("alerts").add(alert.copy(id = "", fromUid = me.uid)).await()
+    }
+
     override fun drives(circleId: String): Flow<List<Drive>> {
         val since = System.currentTimeMillis() - 7 * 86_400_000L
         return liveQuery(db.collection("circles").document(circleId).collection("drives")

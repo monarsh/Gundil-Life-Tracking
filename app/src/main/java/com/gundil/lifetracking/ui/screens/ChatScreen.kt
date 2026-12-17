@@ -65,7 +65,8 @@ fun ChatScreen(vm: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (messages.isEmpty()) item { Text("No messages yet. Say hello to ${circle?.name}.") }
-            items(messages, key = { it.id }) { m -> Bubble(m, mine = m.fromUid == me?.uid) }
+            // Moved messages are stored as mine (server rules) with the real sender's name.
+            items(messages, key = { it.id }) { m -> Bubble(m, mine = m.fromUid == me?.uid && m.fromName == me?.name) }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(

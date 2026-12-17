@@ -15,6 +15,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,9 @@ import com.gundil.lifetracking.data.Backend
 import com.gundil.lifetracking.data.ServerConfig
 import com.gundil.lifetracking.data.pocketbase.PocketBaseRepository
 import com.gundil.lifetracking.data.supabase.SupabaseRepository
+import com.gundil.lifetracking.backup.ServerMove
+import com.gundil.lifetracking.data.ServiceLocator
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.launch
 
 /** Button that shows the current server and opens [ServerDialog]. */
@@ -57,6 +61,32 @@ fun ServerDialog(config: ServerConfig, onDismiss: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var ok by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var moveFailed by remember { mutableStateOf(false) }
+
+    /**
+     * Applies the new server and restarts. When the server really changes and someone is signed
+     * in, first saves places, chat and alerts for "Move to new server" ([ServerMove]).
+     * A saved move that was not used yet is kept (it is the data from the first server).
+     */
+    fun switchTo(skipMove: Boolean, apply: () -> Unit) {
+        val changed = backend != config.backend ||
+            (backend == Backend.POCKETBASE && url.trim().trimEnd('/') != config.url) ||
+            (backend == Backend.SUPABASE && (sbUrl.trim().trimEnd('/') != config.supabaseUrl || sbKey.trim() != config.supabaseKey))
+        val repo = ServiceLocator.repository(context)
+        if (skipMove || !changed || repo.isDemo || repo.currentUser.value == null || ServerMove.pending(context) != null) {
+            apply(); restartApp(context); return
+        }
+        busy = true; status = "Saving places, chat and alerts for the move ..."
+        scope.launch {
+            val error = runCatching { withTimeout(30_000) { ServerMove.save(context, repo, repo.backendLabel) } }.exceptionOrNull()
+            busy = false
+            if (error == null) { apply(); restartApp(context) }
+            else {
+                ok = false; moveFailed = true
+                status = "Could not save your data for the move (${error.message ?: "timeout"}). Check the connection and try again, or switch without moving."
+            }
+        }
+    }
 
     fun test(then: (String) -> Unit = {}) {
         val clean = runCatching { ServerConfig.normalizeUrl(url) }.getOrElse { status = it.message; ok = false; return }
@@ -79,6 +109,14 @@ fun ServerDialog(config: ServerConfig, onDismiss: () -> Unit) {
             status = error ?: "Supabase OK."
             if (ok) then(cleanUrl, cleanKey)
         }
+    }
+
+    fun save(skipMove: Boolean) = when (backend) {
+        Backend.FIREBASE -> switchTo(skipMove) { config.backend = Backend.FIREBASE }
+        Backend.SUPABASE -> testSupabase { u, k ->
+            switchTo(skipMove) { config.supabaseUrl = u; config.supabaseKey = k; config.backend = Backend.SUPABASE }
+        }
+        Backend.POCKETBASE -> test { clean -> switchTo(skipMove) { config.url = clean; config.backend = Backend.POCKETBASE } }
     }
 
     AlertDialog(
@@ -108,22 +146,22 @@ fun ServerDialog(config: ServerConfig, onDismiss: () -> Unit) {
                     TextButton(onClick = { test() }, enabled = !busy) { Text("Test connection") }
                 }
                 status?.let { Text(it, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
-                Text("Save restarts the app. Then sign in, or create an account, on the new server.",
+                Text("Save restarts the app. Then sign in, or create an account, on the new server. " +
+                    "Your places, chat and alerts (last 30 days) are saved first; the app offers to copy them into your circle there.",
                     style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
             Button(enabled = !busy, onClick = {
-                when (backend) {
-                    Backend.FIREBASE -> { config.backend = Backend.FIREBASE; restartApp(context) }
-                    Backend.SUPABASE -> testSupabase { u, k ->
-                        config.supabaseUrl = u; config.supabaseKey = k; config.backend = Backend.SUPABASE; restartApp(context)
-                    }
-                    Backend.POCKETBASE -> test { clean -> config.url = clean; config.backend = Backend.POCKETBASE; restartApp(context) }
-                }
+                save(skipMove = false)
             }) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            Row {
+                if (moveFailed) TextButton(enabled = !busy, onClick = { save(skipMove = true) }) { Text("Switch without moving") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
     )
 }
 
@@ -141,4 +179,44 @@ fun restartApp(context: Context) {
         ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     if (intent != null) context.startActivity(intent)
     Runtime.getRuntime().exit(0)
+}
+
+/**
+ * After a server switch: offers to copy the places, chat and alerts saved on the old server
+ * into the selected circle here. Needs a circle: create one, or join with the invite code first.
+ */
+@Composable
+fun MoveDialog(vm: com.gundil.lifetracking.ui.MainViewModel) {
+    val pending by vm.pendingMove.collectAsState()
+    val later by vm.moveLater.collectAsState()
+    val circle by vm.circle.collectAsState()
+    val busy by vm.busy.collectAsState()
+    val p = pending ?: return
+    if (later) return
+    var confirmDiscard by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { vm.moveLater.value = true },
+        title = { Text("Move to new server") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Saved from ${p.from}: ${p.places} places, ${p.messages} chat messages, ${p.alerts} alerts.")
+                val c = circle
+                if (c == null) Text("First create a circle, or join one with the invite code (Circle tab). Then tap Move.",
+                    color = MaterialTheme.colorScheme.error)
+                else Text("Copy them into circle \"${c.name}\"? Places and messages already there are not doubled. " +
+                    "Smart Life rules follow the new places.")
+                Text("Copied messages and alerts are stored as sent by you, with the original name and time.",
+                    style = MaterialTheme.typography.bodySmall)
+                if (confirmDiscard) Text("Tap Discard again to delete the saved data. It cannot be undone.",
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { Button(enabled = circle != null && !busy, onClick = { vm.moveData() }) { Text("Move") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { if (confirmDiscard) vm.discardMove() else confirmDiscard = true }) { Text("Discard") }
+                TextButton(onClick = { vm.moveLater.value = true }) { Text("Later") }
+            }
+        },
+    )
 }

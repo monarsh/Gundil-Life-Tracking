@@ -95,4 +95,40 @@ class SettingsBackupTest {
         }
         try { SettingsBackup.import(ctx, JSONObject("""{"format":"gundil-settings","version":99}""")); fail() } catch (e: IllegalArgumentException) { }
     }
+
+    @Test fun moveChatAlertsToNewServer() = kotlinx.coroutines.test.runTest {
+        wipe()
+        val now = System.currentTimeMillis()
+        val old = com.gundil.lifetracking.data.DemoRepository().apply { signUp("Siti", "s@example.com", "secret1") }
+        old.sendMessage("family", "Dinner at 8")
+        old.importMessage("family", com.gundil.lifetracking.data.ChatMessage("", "Old news", "", "Ayah", now - 40 * 86_400_000L)) // too old
+        val home = old.places("family").first().first { it.name == "Home" }
+        old.importAlert("family", com.gundil.lifetracking.data.Alert("", "ARRIVE", "Ayah arrived at Home", "", "Ayah", now - 3_600_000L, placeId = home.id))
+        old.postAlert(com.gundil.lifetracking.data.AlertType.ARRIVE, "Siti arrived at Home", placeId = home.id) // fresh: not moved
+        SmartHomeStore(ctx).rules = listOf(rule.copy(circleId = "family", placeId = home.id))
+        Settings(ctx).selectedCircleId = "old-circle"
+        val file = JSONObject(SettingsBackup.export(ctx, old, includeKeys = false, withChat = true).toString())
+        // On the new server the circle has a new id and no name match: everything goes to the fallback circle.
+        val c0 = file.getJSONArray("places").getJSONObject(0).put("circleId", "old-circle").put("circleName", "Old family")
+        assertFalse(c0.getJSONArray("messages").toString().contains("Old news"))
+
+        val fresh = com.gundil.lifetracking.data.DemoRepository().apply { signUp("Siti", "s@example.com", "secret1") }
+        fresh.removePlace("family", fresh.places("family").first().first { it.name == "Home" }.id)
+        val sum = SettingsBackup.import(ctx, fresh, file, "family", now)
+        assertTrue(sum.messagesAdded >= 1)
+        assertTrue(sum.alertsAdded >= 1)
+        assertFalse(fresh.alerts("family").first().any { it.message == "Siti arrived at Home" }) // fresh: stays behind (Smart Life safety)
+        val msgs = fresh.messages("family").first()
+        assertTrue(msgs.any { it.text == "Dinner at 8" && it.fromName == "Siti" })
+        assertFalse(msgs.any { it.text == "Old news" })
+        val newHome = fresh.places("family").first().first { it.name == "Home" }
+        val moved = fresh.alerts("family").first().first { it.message == "Ayah arrived at Home" }
+        assertEquals("Ayah", moved.fromName); assertEquals(newHome.id, moved.placeId); assertEquals(now - 3_600_000L, moved.createdAt)
+        assertEquals(newHome.id, SmartHomeStore(ctx).rules.single().placeId)
+        assertEquals("family", Settings(ctx).selectedCircleId)   // old server's circle id replaced
+
+        // Run again (second family member moves too): nothing doubled.
+        val again = SettingsBackup.import(ctx, fresh, file, "family", now)
+        assertEquals(0, again.messagesAdded); assertEquals(0, again.alertsAdded); assertEquals(0, again.placesAdded)
+    }
 }

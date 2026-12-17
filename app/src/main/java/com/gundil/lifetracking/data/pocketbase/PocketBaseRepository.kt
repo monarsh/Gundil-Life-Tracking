@@ -243,6 +243,17 @@ class PocketBaseRepository(context: Context, url: String) : Repository {
             .put("text", text.trim().take(2000)).put("fromName", me.name).put("createdAt", System.currentTimeMillis()))
     }
 
+    override suspend fun importMessage(circleId: String, message: ChatMessage) {
+        val me = currentUser.value ?: return
+        client.call("POST", "/api/collections/messages/records", JSONObject().put("circle", circleId).put("user", me.uid)
+            .put("text", message.text.take(2000)).put("fromName", message.fromName).put("createdAt", message.createdAt))
+    }
+
+    override suspend fun importAlert(circleId: String, alert: Alert) {
+        val me = currentUser.value ?: return
+        client.call("POST", "/api/collections/alerts/records", PbMapping.alertJson(circleId, alert.copy(fromUid = me.uid)))
+    }
+
     private fun weekAgo() = System.currentTimeMillis() - 7 * 86_400_000L
 
     override fun drives(circleId: String): Flow<List<Drive>> {

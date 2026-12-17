@@ -180,6 +180,16 @@ class DemoRepository : Repository {
         messages.update { it + (circleId to it[circleId].orEmpty() + m) }
     }
 
+    override suspend fun importMessage(circleId: String, message: ChatMessage) {
+        val m = message.copy(id = UUID.randomUUID().toString(), fromUid = "me")
+        messages.update { it + (circleId to (it[circleId].orEmpty() + m).sortedBy { x -> x.createdAt }) }
+    }
+
+    override suspend fun importAlert(circleId: String, alert: Alert) {
+        val a = alert.copy(id = UUID.randomUUID().toString(), fromUid = "me")
+        alerts.update { it + (circleId to (it[circleId].orEmpty() + a)) }
+    }
+
     override fun drives(circleId: String): Flow<List<Drive>> =
         drives.map { all -> all.sortedByDescending { it.endAt } }
 

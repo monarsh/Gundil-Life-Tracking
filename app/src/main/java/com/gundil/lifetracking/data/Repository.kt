@@ -37,6 +37,13 @@ interface Repository {
     fun messages(circleId: String): Flow<List<ChatMessage>>
     suspend fun sendMessage(circleId: String, text: String)
 
+    /**
+     * Copies a chat message or alert from another server ("Move to new server"). Server rules allow
+     * writes only as the signed-in user, so the copy is sent as me; it keeps its time and sender name.
+     */
+    suspend fun importMessage(circleId: String, message: ChatMessage)
+    suspend fun importAlert(circleId: String, alert: Alert)
+
     /** Drives of all circle members, last 7 days. */
     fun drives(circleId: String): Flow<List<Drive>>
     suspend fun recordDrive(drive: Drive)
